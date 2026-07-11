@@ -16,6 +16,7 @@ This repository (chieaid24/openwhispr) is a standalone private copy of upstream 
 - **Releasing**: bump version in `package.json`, tag `v<version>`, push the tag. `release.yml` builds Linux, Windows (NSIS + portable), and macOS (x64 + arm64 dmg/zip) and uploads them to a draft GitHub Release; publish the draft to finish. Workflows use `github.token` when the `GH_TOKEN` secret is absent.
 - **Helper binaries still come from upstream**: download scripts fetch prebuilt Windows/Linux helper exes and sidecars (whisper.cpp, key/mic listeners, etc.) from upstream's public releases. If those sources are ever modified here, run the corresponding `build-*` workflow via workflow_dispatch to publish binaries to this repo's releases and update the download scripts' repo references.
 - **Cloud services**: CI does not define `GOOGLE_CALENDAR_*` secrets or `VITE_*` vars, so Google Calendar sync and OpenWhispr cloud login are non-functional in these builds unless those secrets are added.
+- **Dependabot disabled**: `.github/dependabot.yml` removed and automated security fixes turned off; version-bump PRs are churn for a private copy. Pull upstream via the `upstream` remote instead.
 
 ## Architecture Overview
 
