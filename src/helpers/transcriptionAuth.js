@@ -1,5 +1,5 @@
-import { isSelfHostedTranscription } from "./selfHostedTranscription.js";
-
-export function shouldSkipTranscriptionApiKey(settings) {
-  return isSelfHostedTranscription(settings);
+// Cloud transcription was stripped from this private build; stub kept so
+// audioManager.js compiles while its cloud branches stay unreachable.
+export function shouldSkipTranscriptionApiKey() {
+  return false;
 }

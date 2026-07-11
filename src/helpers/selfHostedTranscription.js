@@ -1,18 +1,13 @@
-export function isSelfHostedTranscription(settings) {
-  const mode =
-    typeof settings?.transcriptionMode === "string" ? settings.transcriptionMode.trim() : "";
-  const remoteUrl =
-    typeof settings?.remoteTranscriptionUrl === "string"
-      ? settings.remoteTranscriptionUrl.trim()
-      : "";
-  return mode === "self-hosted" && remoteUrl.length > 0;
+// Self-hosted/LAN transcription was stripped from this private build; stubs
+// kept so audioManager.js compiles while those branches stay unreachable.
+export function resolveSelfHostedTranscriptionModel() {
+  return null;
 }
 
-export function resolveSelfHostedTranscriptionModel(settings) {
-  if (!isSelfHostedTranscription(settings)) return null;
-  const model =
-    typeof settings?.remoteTranscriptionModel === "string"
-      ? settings.remoteTranscriptionModel.trim()
-      : "";
-  return model.length > 0 ? model : null;
+export function isSelfHostedTranscription() {
+  return false;
+}
+
+export function buildSelfHostedTranscriptionUrl() {
+  return null;
 }
