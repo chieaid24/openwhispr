@@ -1,6 +1,5 @@
 import modelDataRaw from "./modelRegistryData.json";
 import { isCloudCleanupMode, getSettings } from "../stores/settingsStore";
-import { readCachedTinfoilModels } from "./tinfoilModelCache";
 
 export interface ModelDefinition {
   id: string;
@@ -116,18 +115,6 @@ interface ModelRegistryData {
 }
 
 const modelData: ModelRegistryData = modelDataRaw as ModelRegistryData;
-
-function getTinfoilCloudProvider(): CloudProviderData | undefined {
-  return modelData.cloudProviders.find((provider) => provider.id === "tinfoil");
-}
-
-const cachedTinfoilModels = readCachedTinfoilModels().models;
-if (cachedTinfoilModels.length > 0) {
-  const tinfoilProvider = getTinfoilCloudProvider();
-  if (tinfoilProvider) {
-    tinfoilProvider.models = cachedTinfoilModels;
-  }
-}
 
 function createPromptFormatter(template: string): (text: string, systemPrompt: string) => string {
   return (text: string, systemPrompt: string) => {
@@ -282,21 +269,6 @@ function buildReasoningProviders(): ReasoningProviders {
 
 export const REASONING_PROVIDERS = buildReasoningProviders();
 
-export function getTinfoilModels(): CloudModelDefinition[] {
-  return getTinfoilCloudProvider()?.models ?? [];
-}
-
-export function applyTinfoilModels(models: CloudModelDefinition[]): void {
-  const provider = getTinfoilCloudProvider();
-  if (provider) {
-    provider.models = models;
-  }
-  const reasoningProvider = REASONING_PROVIDERS.tinfoil;
-  if (reasoningProvider) {
-    reasoningProvider.models = models.map(toReasoningModel);
-  }
-}
-
 export interface ReasoningModelWithProvider extends ReasoningModel {
   provider: string;
   fullLabel: string;
@@ -330,55 +302,9 @@ export function getProviderDisplayName(provider: string): string {
   );
 }
 
-export function getModelProvider(modelId: string): string {
-  if (isCloudCleanupMode()) {
-    return "openwhispr";
-  }
-
-  const storedProvider = getSettings().cleanupProvider;
-
-  if (storedProvider === "custom") {
-    return "custom";
-  }
-
-  if (storedProvider === "openrouter") {
-    return "openrouter";
-  }
-
-  if (isEnterpriseProvider(storedProvider)) {
-    return storedProvider;
-  }
-
-  const model = getAllReasoningModels().find((m) => m.value === modelId);
-
-  if (!model) {
-    // An unknown model here is one Tinfoil retired or added since our last
-    // sync — don't let the id heuristics misroute it.
-    if (storedProvider === "tinfoil") return "tinfoil";
-    if (modelId.includes("claude")) return "anthropic";
-    if (modelId.includes("gemini") && !modelId.includes("gemma")) return "gemini";
-    if ((modelId.includes("gpt-4") || modelId.includes("gpt-5")) && !modelId.includes("gpt-oss"))
-      return "openai";
-    if (
-      modelId.includes("qwen/") ||
-      modelId.includes("openai/") ||
-      modelId.includes("llama-3.1-8b-instant") ||
-      modelId.includes("llama-3.3-") ||
-      modelId.includes("meta-llama/llama-4-") ||
-      modelId.includes("groq/compound") ||
-      modelId.includes("moonshotai/kimi-k2-")
-    )
-      return "groq";
-    if (
-      modelId.includes("qwen") ||
-      modelId.includes("llama") ||
-      modelId.includes("mistral") ||
-      modelId.includes("gpt-oss-20b-mxfp4")
-    )
-      return "local";
-  }
-
-  return model?.provider || "openai";
+export function getModelProvider(_modelId: string): string {
+  // Local llama.cpp is the only reasoning provider in this build.
+  return "local";
 }
 
 export function getTranscriptionProviders(): TranscriptionProviderData[] {

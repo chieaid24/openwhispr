@@ -182,10 +182,10 @@ function LocalModelCard({
 }
 
 interface TranscriptionModelPickerProps {
-  selectedCloudProvider: string;
-  onCloudProviderSelect: (providerId: string) => void;
-  selectedCloudModel: string;
-  onCloudModelSelect: (modelId: string) => void;
+  selectedCloudProvider?: string;
+  onCloudProviderSelect?: (providerId: string) => void;
+  selectedCloudModel?: string;
+  onCloudModelSelect?: (modelId: string) => void;
   selectedLocalModel: string;
   onLocalModelSelect: (modelId: string) => void;
   selectedLocalProvider?: string;
@@ -321,10 +321,10 @@ function ModeToggle({ useLocalWhisper, onModeChange }: ModeToggleProps) {
 }
 
 export default function TranscriptionModelPicker({
-  selectedCloudProvider,
-  onCloudProviderSelect,
-  selectedCloudModel,
-  onCloudModelSelect,
+  selectedCloudProvider = "",
+  onCloudProviderSelect = () => {},
+  selectedCloudModel = "",
+  onCloudModelSelect = () => {},
   selectedLocalModel,
   onLocalModelSelect,
   selectedLocalProvider = "whisper",
