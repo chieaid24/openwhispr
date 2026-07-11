@@ -11,7 +11,7 @@ A local-only desktop dictation app: press a hotkey, speak, and the transcript is
 This repository (chieaid24/openwhispr) is a standalone private copy of upstream OpenWhispr/openwhispr (MIT licensed; LICENSE and copyright notice retained). The local `upstream` git remote points at the original repo. Build/CI divergence from upstream:
 
 - **Unsigned builds**: macOS `identity` is null and `notarize` is false in `electron-builder.json`; Windows `azureSignOptions` removed. To install a macOS build, right-click > Open once, or run `xattr -cr /Applications/OpenWhispr.app`. Windows SmartScreen shows an unknown-publisher warning once.
-- **Auto-update disabled**: `AUTO_UPDATE_DISABLED` in `src/updater.js`. Install new versions manually from this repo's Releases page.
+- **Auto-update removed entirely** (2026-07): `src/updater.js`, `electron-updater`, update UI/notifications all deleted. Install new versions manually from this repo's Releases page.
 - **CI**: only `release.yml` triggers automatically, on `v*.*.*` tag push. `tests.yml`, `lockfile-lint.yml`, and helper-binary build workflows are `workflow_dispatch` only.
 - **Releasing**: bump version in `package.json`, tag `v<version>`, push the tag; publish the draft release when the workflow finishes.
 - **Helper binaries come from upstream**: download scripts fetch prebuilt binaries (whisper.cpp, llama-server, sherpa-onnx, key listeners, fast-paste, text-monitor, nircmd) from upstream's public releases.
@@ -21,7 +21,11 @@ This repository (chieaid24/openwhispr) is a standalone private copy of upstream 
 
 The 2026-07 refactor (`strip-to-dictation`) removed everything not needed for local dictation. If you find dead code referencing a feature below, deleting it is correct.
 
-**Kept**: dictation overlay + control panel, general/hotkeys/speech-to-text/LLM/privacy/system settings, local STT via whisper.cpp and NVIDIA Parakeet (sherpa-onnx), local llama.cpp transcript cleanup, custom dictionary + snippets, transcription history (SQLite), upload-audio transcription (local), transcription preview overlay, GPU acceleration (CUDA whisper, Vulkan llama), i18n (10 languages), tray, media pause on dictation.
+**Kept**: dictation overlay + control panel, general/hotkeys/speech-to-text/LLM/privacy/system settings, local STT via whisper.cpp and NVIDIA Parakeet (sherpa-onnx), local llama.cpp transcript cleanup, custom dictionary + snippets, transcription history (SQLite), upload-audio transcription (local), transcription preview overlay, GPU acceleration (CUDA whisper, Vulkan llama), i18n (10 languages), tray, media pause on dictation. (Updater and support links removed in the offline-only pass.)
+
+**Offline guarantee** (2026-07 `offline-only` pass): after models/binaries are downloaded, the app makes no network connections. Removed: auto-updater (electron-updater), support links/menu "Learn More", usage-analytics toggle (sender was already gone), meeting/calendar/update notification prefs. Remaining outbound code is strictly user-initiated downloads: whisper/Parakeet/GGUF/VAD models (HuggingFace, GitHub releases) and optional CUDA-whisper / Vulkan-llama binaries (GitHub API).
+
+**Default hotkey**: RightAlt on Windows/Linux, RightCommand on macOS (key right of the spacebar); Wayland Linux falls back to F8 (compositor keybinding APIs cannot bind a bare modifier). Defined in `src/helpers/hotkeyManager.js` (DEFAULT_HOTKEY, getEffectiveDefaultHotkey) and `src/utils/hotkeys.ts` (getDefaultHotkey).
 
 **Stripped**: all cloud STT and LLM providers (OpenAI/Anthropic/Gemini/Groq/xAI/Mistral/Corti/Tinfoil/Azure/Bedrock/Vertex/OpenRouter/LAN/self-hosted), OpenWhispr cloud + auth/accounts/workspaces/billing/referrals, cloud sync, notes (tiptap editor, folders, Qdrant vector search, ONNX embeddings, markdown mirror), chat agent + agent tools + voice-agent hotkey, meetings (detection, system-audio capture, AEC, diarization/speaker ID, Google Calendar), onboarding wizard, OAuth deep links/protocol handler, CLI bridge, post-migration flow, realtime streaming STT.
 

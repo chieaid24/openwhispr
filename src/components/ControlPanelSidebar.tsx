@@ -1,8 +1,7 @@
 import React from "react";
-import { Home, BookOpen, Upload, Settings, HelpCircle, Search } from "lucide-react";
+import { Home, BookOpen, Upload, Settings, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "./lib/utils";
-import SupportDropdown from "./ui/SupportDropdown";
 import { getCachedPlatform } from "../utils/platform";
 
 const platform = getCachedPlatform();
@@ -14,7 +13,6 @@ interface ControlPanelSidebarProps {
   onViewChange: (view: ControlPanelView) => void;
   onOpenSettings: () => void;
   onOpenSearch?: () => void;
-  updateAction?: React.ReactNode;
 }
 
 export default function ControlPanelSidebar({
@@ -22,7 +20,6 @@ export default function ControlPanelSidebar({
   onViewChange,
   onOpenSettings,
   onOpenSearch,
-  updateAction,
 }: ControlPanelSidebarProps) {
   const { t } = useTranslation();
 
@@ -109,12 +106,6 @@ export default function ControlPanelSidebar({
       <div className="flex-1" />
 
       <div className="px-2 pb-2 space-y-0.5">
-        {updateAction && (
-          <div className="px-1 pb-1" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}>
-            {updateAction}
-          </div>
-        )}
-
         <button
           onClick={onOpenSettings}
           aria-label={t("sidebar.settings")}
@@ -129,22 +120,6 @@ export default function ControlPanelSidebar({
           </span>
         </button>
 
-        <SupportDropdown
-          trigger={
-            <button
-              aria-label={t("sidebar.support")}
-              className="group flex items-center gap-2.5 w-full h-8 px-2.5 rounded-md text-left outline-none hover:bg-foreground/4 dark:hover:bg-white/4 focus-visible:ring-1 focus-visible:ring-primary/30 transition-colors duration-150"
-            >
-              <HelpCircle
-                size={15}
-                className="shrink-0 text-foreground/60 group-hover:text-foreground/75 dark:text-foreground/50 dark:group-hover:text-foreground/65 transition-colors duration-150"
-              />
-              <span className="text-xs text-foreground/80 group-hover:text-foreground dark:text-foreground/70 dark:group-hover:text-foreground/85 transition-colors duration-150">
-                {t("sidebar.support")}
-              </span>
-            </button>
-          }
-        />
       </div>
     </div>
   );

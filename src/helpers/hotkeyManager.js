@@ -14,7 +14,7 @@ const HOTKEY_REGISTRATION_DELAY_MS = 1000;
 const FALLBACK_HOTKEYS = ["F8", "F9", "Control+Shift+Space"];
 
 // Default hotkey for dictation if no saved value exists
-const DEFAULT_HOTKEY = "Control+Super";
+const DEFAULT_HOTKEY = "RightAlt";
 
 // Slots routed through GNOME native gsettings (not globalShortcut).
 // Temporary slots like "cancel" stay on globalShortcut.
@@ -86,7 +86,7 @@ class HotkeyManager extends EventEmitter {
     // Each slot holds a list of hotkeys (#936). `accelerators` mirrors `hotkeys`
     // index-for-index (null for native-listener entries).
     this.slots = new Map();
-    const defaultDictation = process.platform === "darwin" ? "GLOBE" : "Control+Super";
+    const defaultDictation = process.platform === "darwin" ? "RightCommand" : "RightAlt";
     this.slots.set("dictation", { hotkeys: [defaultDictation], callback: null, accelerators: [] });
     this.isInitialized = false;
     this.isListeningMode = false;
@@ -460,7 +460,7 @@ class HotkeyManager extends EventEmitter {
    * slot back to its previous bindings on any failure.
    */
   setupShortcuts(
-    hotkeyInput = "Control+Super",
+    hotkeyInput = "RightAlt",
     callback,
     slotName = "dictation",
     { atomic = false } = {}
@@ -1039,20 +1039,16 @@ class HotkeyManager extends EventEmitter {
   }
 
   /**
-   * Returns the effective default hotkey for the current platform.
-   * On platforms where Control+Super doesn't work (X11 modifier-only,
-   * GNOME gsettings requires a regular key), returns the first fallback (F8).
+   * Returns the effective default hotkey for the current platform: the key
+   * right of the spacebar (RightAlt on Windows/Linux, RightCommand on macOS).
+   * On Wayland, hotkeys bind through gsettings/KGlobalAccel/hyprctl, none of
+   * which accept a bare modifier — fall back to F8 there.
    */
   getEffectiveDefaultHotkey() {
-    if (process.platform === "darwin") return "GLOBE";
+    if (process.platform === "darwin") return "RightCommand";
     if (process.platform !== "linux") return DEFAULT_HOTKEY;
 
-    const isX11 = !GnomeShortcutManager.isWayland();
-
-    // Modifier-only combos (e.g. Control+Super) don't work on:
-    // - X11: XGrabKey can't capture modifier-only sequences
-    // - GNOME (X11/Wayland): gsettings requires a regular key in the combo
-    if ((isX11 || GnomeShortcutManager.isGnome()) && isModifierOnlyHotkey(DEFAULT_HOTKEY)) {
+    if (GnomeShortcutManager.isWayland()) {
       return FALLBACK_HOTKEYS[0];
     }
 
