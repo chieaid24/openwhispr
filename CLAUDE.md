@@ -6,6 +6,17 @@ This document provides comprehensive technical details about the OpenWhispr proj
 
 OpenWhispr is an Electron-based desktop dictation application that uses whisper.cpp for speech-to-text transcription. It supports both local (privacy-focused) and cloud (OpenAI API) processing modes.
 
+## Private Copy Configuration
+
+This repository (chieaid24/openwhispr) is a standalone private copy of upstream OpenWhispr/openwhispr (MIT licensed; LICENSE and copyright notice retained). The local `upstream` git remote points at the original repo for pulling future updates. The following diverges from upstream:
+
+- **Unsigned builds**: macOS `identity` is null and `notarize` is false in `electron-builder.json`; Windows `azureSignOptions` removed (and `electron-builder.unsigned-win.json` deleted since it only existed to disable Azure signing). To install a macOS build, right-click > Open once, or run `xattr -cr /Applications/OpenWhispr.app`. Windows SmartScreen shows an unknown-publisher warning once.
+- **Auto-update disabled**: `AUTO_UPDATE_DISABLED` in `src/updater.js`. A private repo cannot serve electron-updater assets without embedding a token in the binary. Install new versions manually from this repo's Releases page. The feed URL now points at this repo in case it is ever re-enabled.
+- **CI reduced to zero recurring cost**: `build-and-notarize.yml` (per-push 4-OS builds), `codeql.yml` (needs Advanced Security on private repos), and `update-nix.yml` are deleted. `tests.yml`, `lockfile-lint.yml`, and all helper-binary build workflows are `workflow_dispatch` only. Only `release.yml` still triggers automatically, on `v*.*.*` tag push.
+- **Releasing**: bump version in `package.json`, tag `v<version>`, push the tag. `release.yml` builds Linux, Windows (NSIS + portable), and macOS (x64 + arm64 dmg/zip) and uploads them to a draft GitHub Release; publish the draft to finish. Workflows use `github.token` when the `GH_TOKEN` secret is absent.
+- **Helper binaries still come from upstream**: download scripts fetch prebuilt Windows/Linux helper exes and sidecars (whisper.cpp, key/mic listeners, etc.) from upstream's public releases. If those sources are ever modified here, run the corresponding `build-*` workflow via workflow_dispatch to publish binaries to this repo's releases and update the download scripts' repo references.
+- **Cloud services**: CI does not define `GOOGLE_CALENDAR_*` secrets or `VITE_*` vars, so Google Calendar sync and OpenWhispr cloud login are non-functional in these builds unless those secrets are added.
+
 ## Architecture Overview
 
 ### Core Technologies

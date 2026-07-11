@@ -1,5 +1,10 @@
 const { autoUpdater } = require("electron-updater");
 
+// Auto-update is disabled in this private build: the releases repo is private,
+// so electron-updater cannot fetch release assets without shipping a token
+// inside the app. New versions are installed manually from the Releases page.
+const AUTO_UPDATE_DISABLED = true;
+
 class UpdateManager {
   constructor() {
     this.mainWindow = null;
@@ -29,15 +34,15 @@ class UpdateManager {
   }
 
   setupAutoUpdater() {
-    if (process.env.NODE_ENV === "development") {
+    if (process.env.NODE_ENV === "development" || AUTO_UPDATE_DISABLED) {
       return;
     }
 
     autoUpdater.setFeedURL({
       provider: "github",
-      owner: "OpenWhispr",
+      owner: "chieaid24",
       repo: "openwhispr",
-      private: false,
+      private: true,
     });
 
     // Use arch-specific update channel on macOS to prevent arm64/x64
@@ -172,6 +177,13 @@ class UpdateManager {
 
   async checkForUpdates() {
     try {
+      if (AUTO_UPDATE_DISABLED) {
+        return {
+          updateAvailable: false,
+          message: "Auto-update is disabled in this build",
+        };
+      }
+
       if (process.env.NODE_ENV === "development") {
         return {
           updateAvailable: false,
@@ -207,6 +219,13 @@ class UpdateManager {
 
   async downloadUpdate() {
     try {
+      if (AUTO_UPDATE_DISABLED) {
+        return {
+          success: false,
+          message: "Auto-update is disabled in this build",
+        };
+      }
+
       if (process.env.NODE_ENV === "development") {
         return {
           success: false,
@@ -243,6 +262,13 @@ class UpdateManager {
 
   async installUpdate() {
     try {
+      if (AUTO_UPDATE_DISABLED) {
+        return {
+          success: false,
+          message: "Auto-update is disabled in this build",
+        };
+      }
+
       if (process.env.NODE_ENV === "development") {
         return {
           success: false,
@@ -311,6 +337,10 @@ class UpdateManager {
   }
 
   checkForUpdatesOnStartup() {
+    if (AUTO_UPDATE_DISABLED) {
+      return;
+    }
+
     if (process.env.NODE_ENV !== "development") {
       setTimeout(() => {
         console.log("🔄 Checking for updates on startup...");
