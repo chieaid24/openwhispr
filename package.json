@@ -143,7 +143,7 @@
     "@tiptap/extension-task-list": "3.22.5",
     "@tiptap/react": "3.22.5",
     "@tiptap/starter-kit": "3.22.5",
-    "ai": "^6.0.116",
+    "ai": "^7.0.22",
     "better-auth": "1.6.19",
     "better-sqlite3": "12.9.0",
     "class-variance-authority": "^0.7.1",
