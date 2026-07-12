@@ -98,6 +98,8 @@ jobs:
 
       - name: Build Application
         run: npm run build:linux -- --publish never
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
 
       - name: Upload Linux release artifacts
         uses: actions/upload-artifact@v4
@@ -173,6 +175,8 @@ jobs:
 
       - name: Build Application
         run: npm run build:win -- --publish never
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
 
       - name: Upload Windows release artifacts
         uses: actions/upload-artifact@v4
@@ -250,6 +254,7 @@ jobs:
         run: npm run build:mac -- --${{ matrix.arch }} --publish never
         env:
           TARGET_ARCH: ${{ matrix.arch }}
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
       - name: Verify packaged macOS native binaries
