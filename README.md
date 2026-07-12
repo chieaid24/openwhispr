@@ -5,110 +5,146 @@
 <h1 align="center">OpenWhispr</h1>
 
 <p align="center">
-  <a href="https://github.com/OpenWhispr/openwhispr/blob/main/LICENSE"><img src="https://img.shields.io/github/license/OpenWhispr/openwhispr?style=flat" alt="License" /></a>
-  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat" alt="Platform" />
-  <a href="https://github.com/OpenWhispr/openwhispr/releases/latest"><img src="https://img.shields.io/github/v/release/OpenWhispr/openwhispr?style=flat&sort=semver" alt="GitHub release" /></a>
-  <a href="https://github.com/OpenWhispr/openwhispr/releases"><img src="https://img.shields.io/github/downloads/OpenWhispr/openwhispr/total?style=flat&color=blue" alt="Downloads" /></a>
-  <a href="https://github.com/OpenWhispr/openwhispr/stargazers"><img src="https://img.shields.io/github/stars/OpenWhispr/openwhispr?style=flat" alt="GitHub stars" /></a>
+  Local voice dictation for macOS, Windows, and Linux.
 </p>
 
-<p align="center">
-  The open-source and free alternative to WisprFlow and Granola.<br/>
-  Privacy-first voice-to-text dictation with AI agents, meeting transcription, and notes. Cross-platform for macOS, Windows, and Linux.
-</p>
+This private OpenWhispr fork records speech, transcribes it on your computer, and pastes the result into the active application. It supports local Whisper and NVIDIA Parakeet speech models, with optional local text cleanup through llama.cpp.
 
-<p align="center">
-  <a href="https://openwhispr.com">Website</a> &middot;
-  <a href="https://docs.openwhispr.com">Docs</a> &middot;
-  <a href="https://github.com/OpenWhispr/openwhispr/releases/latest">Download</a> &middot;
-  <a href="https://docs.openwhispr.com/api/overview">API</a> &middot;
-  <a href="https://github.com/OpenWhispr/openwhispr/blob/main/CHANGELOG.md">Changelog</a>
-</p>
+The fork does not include cloud transcription, accounts, sync, notes, meetings, AI agents, telemetry, or automatic updates. After you download the models and optional acceleration binaries you choose, normal dictation does not require a network connection.
 
----
+## Install
 
-OpenWhispr turns your voice into text, notes, and actions from your desktop. Press a hotkey, speak, and your words appear at your cursor. Choose between fully private offline transcription with local speech-to-text engines like Whisper and NVIDIA Parakeet — where your audio never leaves your device — or cloud processing for speed. No data collection, no telemetry, fully open source.
+Download an artifact from the [latest private release](https://github.com/chieaid24/openwhispr/releases/latest).
 
-## Download
+| Platform            | Artifact                                      |
+| ------------------- | --------------------------------------------- |
+| macOS Apple Silicon | arm64 `.dmg`                                  |
+| macOS Intel         | x64 `.dmg`                                    |
+| Windows             | x64 NSIS installer or portable `.exe`         |
+| Linux               | x64 `.AppImage`, `.deb`, `.rpm`, or `.tar.gz` |
 
-| Platform              | Download                                                                                                                                                                                                                                                                                  |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| macOS (Apple Silicon) | [`.dmg`](https://github.com/OpenWhispr/openwhispr/releases/latest)                                                                                                                                                                                                                        |
-| macOS (Intel)         | [`.dmg`](https://github.com/OpenWhispr/openwhispr/releases/latest)                                                                                                                                                                                                                        |
-| Windows               | [`.exe`](https://github.com/OpenWhispr/openwhispr/releases/latest)                                                                                                                                                                                                                        |
-| Linux                 | [`.AppImage`](https://github.com/OpenWhispr/openwhispr/releases/latest) / [`.deb`](https://github.com/OpenWhispr/openwhispr/releases/latest) / [`.rpm`](https://github.com/OpenWhispr/openwhispr/releases/latest) / [`.tar.gz`](https://github.com/OpenWhispr/openwhispr/releases/latest) |
+These private builds are unsigned.
+
+- On macOS, right-click OpenWhispr and select Open the first time. If Gatekeeper still blocks it, run `xattr -cr /Applications/OpenWhispr.app`. Grant Microphone and Accessibility access when macOS asks.
+- On Windows, open the SmartScreen details and choose Run anyway. Windows displays the warning because the executable has no publisher certificate.
+- Install future versions manually. This fork does not check for updates.
 
 ## Features
 
-- **Voice dictation** — global hotkey to dictate into any app with automatic pasting
-- **AI agent** — talk to GPT-5, Claude, Gemini, Groq, Tinfoil, OpenRouter, or local models with a named voice assistant
-- **Voice agent hotkey** — dedicated hotkey that sends your dictation straight to your AI agent as a command, no wake word needed and no cleanup pass
-- **Meeting transcription** — auto-detect Zoom, Teams, and FaceTime calls with live speaker diarization, voice fingerprinting, and Google Calendar integration
-- **Local speaker diarization** — on-device speaker labelling with voice fingerprint recognition across meetings, no cloud required
-- **Notes** — create, organize, and search notes with folders, semantic search, cloud sync, and AI actions
-- **Local or cloud — your choice** — all core features (transcription, AI reasoning, speaker diarization, semantic search) work with local models or cloud providers
-- **Public API & MCP** — manage notes and transcriptions programmatically or connect your AI assistant via the [MCP server](https://docs.openwhispr.com/integrations/mcp)
+- Dictate into any application with a global hotkey and automatic paste.
+- Run speech-to-text locally with Whisper or NVIDIA Parakeet.
+- Clean transcripts locally with a downloaded GGUF model through llama.cpp.
+- Transcribe an existing audio file without uploading it.
+- Keep local transcription history and optional retained audio.
+- Expand snippets and teach the custom dictionary corrections.
+- Use CUDA for Whisper and Vulkan for llama.cpp where supported.
+- Pause and resume media around dictation.
 
-## Quick start
+The default dictation hotkey is Right Command on macOS and Right Alt on Windows and Linux. Change it in Settings.
+
+## Reuse downloaded models
+
+Installing a new build on the same computer and OS user account reuses your downloaded models. Application versions and development channels share these cache directories:
+
+| Model         | macOS and Linux                        | Windows                                            |
+| ------------- | -------------------------------------- | -------------------------------------------------- |
+| Whisper       | `~/.cache/openwhispr/whisper-models/`  | `%USERPROFILE%\.cache\openwhispr\whisper-models\`  |
+| Parakeet      | `~/.cache/openwhispr/parakeet-models/` | `%USERPROFILE%\.cache\openwhispr\parakeet-models\` |
+| Local cleanup | `~/.cache/openwhispr/models/`          | `%USERPROFILE%\.cache\openwhispr\models\`          |
+
+You need to download or copy a model again only when you change computers or OS users, move between operating systems, clear the OpenWhispr cache, or delete the model from Settings.
+
+The build downloads the matching inference executables, FFmpeg, native helpers, and bundled voice activity detection model. Those files are application resources, not another copy of your selected speech model.
+
+## Run from source
+
+Install Node.js 24, then run:
 
 ```bash
-git clone https://github.com/OpenWhispr/openwhispr.git
+git clone https://github.com/chieaid24/openwhispr.git
 cd openwhispr
-npm install
+npm ci
 npm run dev
 ```
 
-Requires Node.js 24+. See the [full documentation](https://docs.openwhispr.com/quickstart) for setup guides, platform-specific instructions, and build details.
+The first run downloads the small voice activity detection model. Download a speech model from Settings before using local transcription.
 
-## Documentation
+## Build locally
 
-Visit **[docs.openwhispr.com](https://docs.openwhispr.com)** for:
+Build on the target operating system. The scripts download the matching inference runtimes and native helpers before packaging.
 
-- [Getting started](https://docs.openwhispr.com/quickstart)
-- [Platform guides](https://docs.openwhispr.com/platform/macos) (macOS, Windows, Linux)
-- [API reference](https://docs.openwhispr.com/api/overview)
-- [MCP server setup](https://docs.openwhispr.com/integrations/mcp)
-- [Troubleshooting](https://docs.openwhispr.com/troubleshooting)
+Windows x64:
 
-## Tech stack
+```powershell
+npm ci
+npm run build:win
+```
 
-React 19, TypeScript, Tailwind CSS v4, Electron 41, better-sqlite3, whisper.cpp, sherpa-onnx, shadcn/ui
+The Windows build produces an NSIS installer and portable executable in `dist/`. Prebuilt native helpers normally remove the need for Visual Studio Build Tools or MinGW.
 
-## Star History
+macOS Apple Silicon:
 
-[![Star History Chart](https://api.star-history.com/svg?repos=OpenWhispr/openwhispr&type=date&legend=top-left)](https://www.star-history.com/#OpenWhispr/openwhispr&type=date&legend=top-left)
+```bash
+npm ci
+npm run build:mac:arm64
+```
 
-## Sponsors
+macOS Intel:
 
-<p align="center">
-  <a href="https://console.neon.tech/app/?promo=openwhispr">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://neon.com/brand/neon-logo-dark-color.svg">
-      <source media="(prefers-color-scheme: light)" srcset="https://neon.com/brand/neon-logo-light-color.svg">
-      <img width="250" alt="Neon" src="https://neon.com/brand/neon-logo-light-color.svg">
-    </picture>
-  </a>
-</p>
+```bash
+npm ci
+npm run build:mac:x64
+```
 
-<p align="center"><a href="https://console.neon.tech/app/?promo=openwhispr">Neon</a> is the serverless Postgres platform powering OpenWhispr Cloud.</p>
+Install Xcode Command Line Tools so the build can compile the Swift helpers. Full Xcode is optional and adds the macOS 26 layered icon; the build falls back to `icon.icns` without it.
 
-## Contributing
+Run an unpacked package check for the current platform with:
 
-We welcome contributions. Fork the repo, create a feature branch, and open a pull request. See the [contributing guide](https://docs.openwhispr.com/contributing) for development setup and guidelines.
+```bash
+npm run pack
+```
 
-## License
+## Verify changes
 
-[MIT](LICENSE) — free for personal and commercial use.
+```bash
+npm test
+npm run quality-check
+npm run i18n:check
+npm run build:renderer
+```
 
-## Acknowledgments
+`npm test` runs through Electron's Node runtime so native modules use the same application binary interface as the packaged app.
 
-- **[OpenAI Whisper](https://github.com/openai/whisper)** — speech recognition model powering local and cloud transcription
-- **[whisper.cpp](https://github.com/ggerganov/whisper.cpp)** — high-performance C++ implementation for local processing
-- **[NVIDIA Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)** — fast multilingual ASR model
-- **[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)** — cross-platform ONNX runtime for Parakeet inference
-- **[Hugging Face](https://huggingface.co/)** — model hub hosting Whisper, Parakeet, and embedding model weights
-- **[llama.cpp](https://github.com/ggerganov/llama.cpp)** — local LLM inference for AI text processing
-- **[Electron](https://www.electronjs.org/)** — cross-platform desktop framework
-- **[React](https://react.dev/)** — UI component library
-- **[shadcn/ui](https://ui.shadcn.com/)** — accessible components built on Radix primitives
-- **[Neon](https://console.neon.tech/app/?promo=openwhispr)** — serverless Postgres powering OpenWhispr Cloud
+## Create a release
+
+The release workflow builds Windows x64, macOS x64 and arm64, and Linux x64 artifacts. It validates that the Git tag matches `package.json`, runs the checks, builds each platform without publishing, and uploads the complete artifact set to one draft release with SHA-256 checksums.
+
+```bash
+VERSION=1.7.6
+npm version "$VERSION" --no-git-tag-version
+git add package.json package-lock.json
+git commit -m "chore(release): $VERSION"
+git push origin main
+git tag "v$VERSION"
+git push origin "v$VERSION"
+```
+
+Publish the draft GitHub Release after every platform job passes. To rerun an existing tagged version, start the Release workflow manually and enter the version without the `v` prefix.
+
+## Architecture
+
+- Electron 41 main process and preload bridge
+- React 19, TypeScript, Vite, and Tailwind CSS renderer
+- better-sqlite3 for history, dictionary entries, and snippets
+- whisper.cpp for local Whisper inference
+- sherpa-onnx for local NVIDIA Parakeet inference
+- llama.cpp for optional local transcript cleanup
+- FFmpeg for audio conversion
+
+See [CLAUDE.md](CLAUDE.md) for the maintained feature scope, module map, model storage, and platform notes.
+
+## Origin and license
+
+This repository is a stripped, local-only private copy of [OpenWhispr/openwhispr](https://github.com/OpenWhispr/openwhispr). OpenWhispr and this fork are available under the [MIT License](LICENSE).
+
+Local transcription depends on [OpenAI Whisper](https://github.com/openai/whisper), [whisper.cpp](https://github.com/ggerganov/whisper.cpp), [NVIDIA Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), and [llama.cpp](https://github.com/ggerganov/llama.cpp).

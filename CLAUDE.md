@@ -13,7 +13,7 @@ This repository (chieaid24/openwhispr) is a standalone private copy of upstream 
 - **Unsigned builds**: macOS `identity` is null and `notarize` is false in `electron-builder.json`; Windows `azureSignOptions` removed. To install a macOS build, right-click > Open once, or run `xattr -cr /Applications/OpenWhispr.app`. Windows SmartScreen shows an unknown-publisher warning once.
 - **Auto-update removed entirely** (2026-07): `src/updater.js`, `electron-updater`, update UI/notifications all deleted. Install new versions manually from this repo's Releases page.
 - **CI**: only `release.yml` triggers automatically, on `v*.*.*` tag push. `tests.yml`, `lockfile-lint.yml`, and helper-binary build workflows are `workflow_dispatch` only.
-- **Releasing**: bump version in `package.json`, tag `v<version>`, push the tag; publish the draft release when the workflow finishes.
+- **Releasing**: bump the package and lockfile version, tag `v<version>`, and push the tag. Preflight checks gate platform builds, one publish job uploads the artifact set and checksums to a draft release, and a maintainer publishes that draft.
 - **Helper binaries come from upstream**: download scripts fetch prebuilt binaries (whisper.cpp, llama-server, sherpa-onnx, key listeners, fast-paste, text-monitor, nircmd) from upstream's public releases.
 - **Dependabot disabled**.
 
@@ -56,40 +56,40 @@ Notes for maintainers of the strip:
 
 ### Key Main-Process Modules (src/helpers/)
 
-- `ipcHandlers.js` — all IPC registration
+- `ipcHandlers.js` - all IPC registration
 - `windowManager.js`, `windowConfig.js`, `tray.js`, `menuManager.js`
-- `hotkeyManager.js` — dictation hotkey slot; GNOME/Hyprland/KDE Wayland integrations (`gnomeShortcut.js`, `hyprlandShortcut.js`, `kdeShortcut.js`)
+- `hotkeyManager.js` - dictation hotkey slot; GNOME/Hyprland/KDE Wayland integrations (`gnomeShortcut.js`, `hyprlandShortcut.js`, `kdeShortcut.js`)
 - `globeKeyManager.js` (macOS Fn/Globe), `windowsKeyManager.js`, `linuxKeyManager.js` (push-to-talk via native key listeners)
-- `whisper.js`, `whisperServer.js`, `whisperCudaManager.js`, `whisperVadConfig.js` — whisper.cpp engine + VAD
-- `parakeet.js`, `parakeetServer.js`, `parakeetWsServer.js` — Parakeet engine
-- `modelManagerBridge.js`, `llamaServer.js`, `llamaVulkanManager.js`, `llamaCppInstaller.js` — local LLM lifecycle
-- `database.js` — SQLite (transcriptions, dictionary, snippets)
-- `audioStorage.js` — retained dictation audio for retry
-- `clipboard.js` — cross-platform paste (AppleScript / SendKeys+nircmd / XTest+xdotool/wtype/ydotool)
-- `textEditMonitor.js` + `smartSpacing.js` — target-field awareness and spacing on paste
-- `environment.js`, `secretCrypto.js` — settings persistence (`.env` + safeStorage secrets)
-- `mediaPlayer.js` — pause/resume media during dictation
-- `sidecarRegistry.js`, `sidecarReaper.js`, `sidecarPidFile.js` — sidecar process lifecycle (whisper, parakeet, llama)
+- `whisper.js`, `whisperServer.js`, `whisperCudaManager.js`, `whisperVadConfig.js` - whisper.cpp engine + VAD
+- `parakeet.js`, `parakeetServer.js`, `parakeetWsServer.js` - Parakeet engine
+- `modelManagerBridge.js`, `llamaServer.js`, `llamaVulkanManager.js`, `llamaCppInstaller.js` - local LLM lifecycle
+- `database.js` - SQLite (transcriptions, dictionary, snippets)
+- `audioStorage.js` - retained dictation audio for retry
+- `clipboard.js` - cross-platform paste (AppleScript / SendKeys+nircmd / XTest+xdotool/wtype/ydotool)
+- `textEditMonitor.js` + `smartSpacing.js` - target-field awareness and spacing on paste
+- `environment.js`, `secretCrypto.js` - settings persistence (`.env` + safeStorage secrets)
+- `mediaPlayer.js` - pause/resume media during dictation
+- `sidecarRegistry.js`, `sidecarReaper.js`, `sidecarPidFile.js` - sidecar process lifecycle (whisper, parakeet, llama)
 - `i18nMain.js`, `debugLogger.js`, `devServerManager.js`
 
 ### Renderer (src/)
 
-- `App.jsx` — dictation overlay; `AppRouter.jsx` routes overlay vs control panel by URL query
-- `components/ControlPanel.tsx` + `ControlPanelSidebar.tsx` — home (history) / upload / dictionary views
-- `components/SettingsModal.tsx` + `SettingsPage.tsx` — six settings sections
-- `components/UploadAudioView.tsx` — local file transcription, saves to history
+- `App.jsx` - dictation overlay; `AppRouter.jsx` routes overlay vs control panel by URL query
+- `components/ControlPanel.tsx` + `ControlPanelSidebar.tsx` - home (history) / upload / dictionary views
+- `components/SettingsModal.tsx` + `SettingsPage.tsx` - six settings sections
+- `components/UploadAudioView.tsx` - local file transcription, saves to history
 - `components/DictionaryView.tsx`, `SnippetsView.tsx`
-- `hooks/useAudioRecording.js` — MediaRecorder pipeline
-- `helpers/audioManager.js` (renderer) — recording/transcription orchestration
-- `services/ReasoningService.ts` — local-only cleanup routing via `services/ai/inferenceProviders/local.ts` (IPC `process-local-reasoning`)
+- `hooks/useAudioRecording.js` - MediaRecorder pipeline
+- `helpers/audioManager.js` (renderer) - recording/transcription orchestration
+- `services/ReasoningService.ts` - local-only cleanup routing via `services/ai/inferenceProviders/local.ts` (IPC `process-local-reasoning`)
 - `stores/settingsStore.ts`, `stores/transcriptionStore.ts`
-- `models/modelRegistryData.json` — whisper + parakeet + local GGUF model catalog (cloud lists emptied)
+- `models/modelRegistryData.json` - whisper + parakeet + local GGUF model catalog (cloud lists emptied)
 
 ### Dictation Flow
 
-1. Hotkey pressed (tap-to-toggle or push-to-talk) → MediaRecorder starts
-2. Stop → audio blob → IPC → temp file → whisper.cpp or Parakeet
-3. Optional: local llama.cpp cleanup (Settings → LLMs, `useCleanupModel`)
+1. Hotkey pressed (tap-to-toggle or push-to-talk) -> MediaRecorder starts
+2. Stop -> audio blob -> IPC -> temp file -> whisper.cpp or Parakeet
+3. Optional: local llama.cpp cleanup (Settings -> LLMs, `useCleanupModel`)
 4. Snippet expansion + dictionary hints applied
 5. Text pasted into the focused app; saved to SQLite history
 
