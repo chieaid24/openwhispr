@@ -172,6 +172,7 @@ function downloadFile(url, dest, retryCount = 0) {
           const redirectUrl = location.startsWith("/")
             ? new URL(location, currentUrl).href
             : location;
+          response.resume();
           request(redirectUrl, redirectCount + 1);
           return;
         }
@@ -198,9 +199,14 @@ function downloadFile(url, dest, retryCount = 0) {
 
         response.pipe(file);
         file.on("finish", () => {
-          file.close();
-          console.log(" Done");
-          resolve();
+          if (activeRequest) {
+            activeRequest.destroy();
+            activeRequest = null;
+          }
+          file.close(() => {
+            console.log(" Done");
+            resolve();
+          });
         });
 
         file.on("error", (err) => {
