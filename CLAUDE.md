@@ -30,6 +30,7 @@ The 2026-07 refactor (`strip-to-dictation`) removed everything not needed for lo
 **Stripped**: all cloud STT and LLM providers (OpenAI/Anthropic/Gemini/Groq/xAI/Mistral/Corti/Tinfoil/Azure/Bedrock/Vertex/OpenRouter/LAN/self-hosted), OpenWhispr cloud + auth/accounts/workspaces/billing/referrals, cloud sync, notes (tiptap editor, folders, Qdrant vector search, ONNX embeddings, markdown mirror), chat agent + agent tools + voice-agent hotkey, meetings (detection, system-audio capture, AEC, diarization/speaker ID, Google Calendar), onboarding wizard, OAuth deep links/protocol handler, CLI bridge, post-migration flow, realtime streaming STT.
 
 Notes for maintainers of the strip:
+
 - `src/stores/settingsStore.ts` force-sets `transcriptionMode: "local"`, `cleanupMode: "local"`, `useLocalWhisper: true` so stale localStorage can't re-enable cloud paths.
 - `src/helpers/audioManager.js` still contains dead cloud branches; the modules they imported are stubbed (`src/lib/auth.ts`, `src/helpers/transcriptionAuth.js`, `src/helpers/selfHostedTranscription.js`, `src/services/SyncService.js`). Removing those branches is a pass-2 cleanup.
 - `preload.js` still exposes some APIs whose main-process handlers were removed; no renderer code calls them.
@@ -105,13 +106,13 @@ Notes for maintainers of the strip:
 nvm use 24
 npm ci
 npm run dev          # vite renderer + electron main
-npm test             # node --test test/helpers/*.test.js
+npm test             # Electron Node runtime, matching native module ABI
 npm run typecheck    # tsc in src/
 npm run lint
 npm run build:renderer && npx electron-builder --dir   # unsigned local pack
 ```
 
-- The `snippetsDatabase` test requires better-sqlite3 built for your Node ABI; after `npm ci` under Electron-targeted builds it may fail locally while passing in CI.
+- Tests run through Electron's Node runtime so native modules use the same ABI as the packaged app.
 - i18n: all user-facing strings use react-i18next; add keys to all 10 `src/locales/*/translation.json` files.
 - New IPC channel: register in `src/helpers/ipcHandlers.js` and expose in `preload.js`.
 
