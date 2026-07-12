@@ -1,43 +1,21 @@
-const { ipcMain, app, shell, BrowserWindow, systemPreferences, net } = require("electron");
+const { ipcMain, app, shell, BrowserWindow, systemPreferences } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
 const crypto = require("crypto");
 const debugLogger = require("./debugLogger");
 const { BYOK_API_KEYS } = require("../config/secretKeys");
-const { classifyAndLog } = require("./networkErrors");
 const GnomeShortcutManager = require("./gnomeShortcut");
-const HyprlandShortcutManager = require("./hyprlandShortcut");
 const { i18nMain, changeLanguage } = require("./i18nMain");
 const AudioStorageManager = require("./audioStorage");
 
 const { applySmartSpacing } = require("./smartSpacing");
-const {
-  transcriptsOverlap,
-  transcriptsLooselyOverlap,
-  buildMergedCandidates,
-} = require("./transcriptText");
-const { downsample24kTo16k, pcm16ToWav } = require("../utils/audioUtils");
+const { pcm16ToWav } = require("../utils/audioUtils");
 const {
   DEFAULT_WHISPER_VAD_CONFIG,
   sanitizeWhisperVadConfig,
   resolveContextSileroEnabled,
 } = require("./whisperVadConfig");
-
-// Meeting capture runs at 24 kHz (see meetingRecordingStore AudioContext); cloud
-// streaming providers must be told the true PCM rate or they misread the audio.
-const MEETING_STREAM_SAMPLE_RATE = 24000;
-
-function parseAttendees(raw) {
-  if (!raw) return [];
-  if (Array.isArray(raw)) return raw;
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
 
 // Debounce delay: wait for user to stop typing before processing corrections
 const AUTO_LEARN_DEBOUNCE_MS = 1500;
@@ -66,18 +44,6 @@ class IPCHandlers {
     this.textEditMonitor = managers.textEditMonitor;
     this.getTrayManager = managers.getTrayManager;
     this.whisperCudaManager = managers.whisperCudaManager;
-    this.oauthProtocolRegistered = managers.oauthProtocolRegistered === true;
-    this.oauthProtocol = managers.oauthProtocol || "openwhispr";
-    this.sessionId = crypto.randomUUID();
-    this.assemblyAiStreaming = null;
-    this.deepgramStreaming = null;
-    this.cortiStreaming = null;
-    this._dictationStreaming = null;
-    this._dictationConnectPromise = null;
-    this._dictationIdleTimer = null;
-    this._dictationPreviewEnabled = false;
-    this._meetingMicStreaming = null;
-    this._meetingSystemStreaming = null;
     this._hotkeyCaptureMode = false;
     this._autoLearnEnabled = true; // Default on, synced from renderer
     this._autoLearnDebounceTimer = null;
@@ -86,8 +52,6 @@ class IPCHandlers {
     this._activeRecordingPipeline = null;
     this.audioStorageManager = new AudioStorageManager();
     this._audioCleanupInterval = null;
-    this.speakerDiarizationEnabled = true;
-    this.activeMeetingSpeakerConfig = null;
     this.whisperVadSettings = {
       dictationSileroEnabled: true,
       noteRecordingSileroEnabled: true,
@@ -296,22 +260,6 @@ class IPCHandlers {
       });
       this.environmentManager.saveAllKeysToEnvFile().catch(() => {});
     }
-  }
-
-  // Mints a Corti access token from stored BYOK credentials. Shared by the
-  // dictation streaming handlers and the meeting realtime-token resolver.
-  async _mintStoredCortiToken(options = {}) {
-    const clientId = this.environmentManager.getCortiClientId();
-    const clientSecret = this.environmentManager.getCortiClientSecret();
-    if (!clientId || !clientSecret) {
-      const err = new Error("No Corti credentials configured. Add them in Settings.");
-      err.code = "NO_API";
-      throw err;
-    }
-    const environment = options.environment || "us";
-    const tenant = (options.tenant || "").trim() || "base";
-    const token = await getCortiToken({ environment, tenant, clientId, clientSecret });
-    return { token, environment, tenant };
   }
 
   setupHandlers() {
@@ -1124,8 +1072,6 @@ class IPCHandlers {
       return this.parakeetManager.getServerStatus();
     });
 
-    // Diarization model management
-
     ipcMain.handle("cleanup-app", async (event) => {
       const fs = require("fs");
       const os = require("os");
@@ -1143,17 +1089,6 @@ class IPCHandlers {
       } catch (e) {
         errors.push(`Whisper stop: ${e.message}`);
       }
-      try {
-      } catch (e) {
-        errors.push(`GCal stop: ${e.message}`);
-      }
-
-      // Revoke Google OAuth tokens before DB is closed
-      try {
-      } catch (e) {
-        errors.push(`GCal revoke: ${e.message}`);
-      }
-
       // Close DB connection before deleting the file
       try {
         this.databaseManager?.db?.close();
@@ -1578,19 +1513,6 @@ class IPCHandlers {
         };
       }
     });
-
-    // Enclave attestation is Node-only, so batch transcription is proxied through main.
-
-    // Enterprise provider key handlers
-
-    // Enterprise provider test connection
-
-    // Runs doStream for the renderer's enterprise chat model shim; parts are
-    // relayed verbatim over enterprise-stream-part, ending with {done}/{error}.
-    this.enterpriseStreamAborts = new Map();
-
-    // Lists the text models the account serves in the selected region,
-    // resolved to invocable IDs (bare on-demand or geo-scoped profile IDs).
 
     ipcMain.handle("get-dictation-key", async () => {
       return this.environmentManager.getDictationKey();
@@ -2388,8 +2310,6 @@ class IPCHandlers {
       }
       return { success: true };
     });
-
-    // Google Calendar
 
     ipcMain.handle("get-md5-hash", (_event, text) => {
       return crypto.createHash("md5").update(text.toLowerCase().trim()).digest("hex");
