@@ -119,7 +119,6 @@ export default function ControlPanelSidebar({
             {t("sidebar.settings")}
           </span>
         </button>
-
       </div>
     </div>
   );

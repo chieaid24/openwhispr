@@ -24,7 +24,6 @@ const {
   resolveContextSileroEnabled,
 } = require("./whisperVadConfig");
 
-
 // Meeting capture runs at 24 kHz (see meetingRecordingStore AudioContext); cloud
 // streaming providers must be told the true PCM rate or they misread the audio.
 const MEETING_STREAM_SAMPLE_RATE = 24000;
@@ -39,7 +38,6 @@ function parseAttendees(raw) {
     return [];
   }
 }
-
 
 // Debounce delay: wait for user to stop typing before processing corrections
 const AUTO_LEARN_DEBOUNCE_MS = 1500;
@@ -346,8 +344,6 @@ class IPCHandlers {
       return false;
     });
 
-
-
     ipcMain.handle("hide-window", () => {
       if (process.platform === "darwin") {
         this.windowManager.hideDictationPanel();
@@ -516,13 +512,6 @@ class IPCHandlers {
       return this.databaseManager.setDictionary(words);
     });
 
-
-
-
-
-
-
-
     ipcMain.handle("db-broadcast-dictionary-updated", async () => {
       // Emit the normalized list straight from SQLite so renderers see the
       // post-dedupe truth, never a caller-supplied payload.
@@ -541,13 +530,6 @@ class IPCHandlers {
       }
       return this.databaseManager.setSnippets(snippets);
     });
-
-
-
-
-
-
-
 
     ipcMain.handle("db-broadcast-snippets-updated", async () => {
       const snippets = this.databaseManager.getSnippets();
@@ -583,39 +565,7 @@ class IPCHandlers {
       }
     });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     // Agent conversation handlers
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     // Notes sync
 
@@ -624,7 +574,6 @@ class IPCHandlers {
     // Conversations sync
 
     // Transcriptions sync
-
 
     ipcMain.handle("export-dictionary", async (event, words) => {
       try {
@@ -1177,9 +1126,6 @@ class IPCHandlers {
 
     // Diarization model management
 
-
-
-
     ipcMain.handle("cleanup-app", async (event) => {
       const fs = require("fs");
       const os = require("os");
@@ -1633,29 +1579,15 @@ class IPCHandlers {
       }
     });
 
-
-
-
-
-
-
-
-
     // Enclave attestation is Node-only, so batch transcription is proxied through main.
-
-
-
-
 
     // Enterprise provider key handlers
 
     // Enterprise provider test connection
 
-
     // Runs doStream for the renderer's enterprise chat model shim; parts are
     // relayed verbatim over enterprise-stream-part, ending with {done}/{error}.
     this.enterpriseStreamAborts = new Map();
-
 
     // Lists the text models the account serves in the selected region,
     // resolved to invocable IDs (bare on-demand or geo-scoped profile IDs).
@@ -1803,7 +1735,6 @@ class IPCHandlers {
         return { success: false, error: error.message };
       }
     });
-
 
     ipcMain.handle("check-local-reasoning-available", async () => {
       try {
@@ -2324,12 +2255,6 @@ class IPCHandlers {
       }
     });
 
-
-
-
-
-
-
     ipcMain.handle("open-whisper-models-folder", async () => {
       try {
         const { getCacheRoot } = require("./modelDirUtils");
@@ -2445,19 +2370,9 @@ class IPCHandlers {
       }
     });
 
-
-
-
     ipcMain.handle("get-app-version", async () => {
       return { version: app.getVersion() };
     });
-
-
-
-
-
-
-
 
     ipcMain.handle("acquire-recording-lock", async (_event, pipeline) => {
       if (this._activeRecordingPipeline && this._activeRecordingPipeline !== pipeline) {
@@ -2476,21 +2391,9 @@ class IPCHandlers {
 
     // Google Calendar
 
-
-
-
-
-
-
-
-
-
-
     ipcMain.handle("get-md5-hash", (_event, text) => {
       return crypto.createHash("md5").update(text.toLowerCase().trim()).digest("hex");
     });
-
-
 
     const NOTIFICATION_PREF_KEYS = new Set([
       "notificationsEnabled",
@@ -2515,7 +2418,6 @@ class IPCHandlers {
       }
     });
 
-
     ipcMain.handle("whisper-vad-get-config", async () => {
       try {
         return { success: true, config: this._getWhisperVadSettings() };
@@ -2532,16 +2434,6 @@ class IPCHandlers {
         return { success: false, error: error.message };
       }
     });
-
-
-
-
-
-
-
-
-
-
   }
 
   deleteTranscriptionInternal(id) {

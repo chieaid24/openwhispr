@@ -137,9 +137,7 @@ export default function UploadAudioView() {
           >
             <Upload size={22} className="text-muted-foreground" />
             <span className="text-sm text-foreground">{t("notes.upload.dropOrBrowse")}</span>
-            <span className="text-xs text-muted-foreground">
-              {SUPPORTED_EXTENSIONS.join(", ")}
-            </span>
+            <span className="text-xs text-muted-foreground">{SUPPORTED_EXTENSIONS.join(", ")}</span>
           </button>
         )}
 
@@ -174,7 +172,9 @@ export default function UploadAudioView() {
             {state === "transcribing" && (
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Loader2 size={13} className="animate-spin" />
-                {progress != null ? `${Math.round(progress)}%` : t("notes.upload.transcribingLocal")}
+                {progress != null
+                  ? `${Math.round(progress)}%`
+                  : t("notes.upload.transcribingLocal")}
               </div>
             )}
           </div>
@@ -187,7 +187,12 @@ export default function UploadAudioView() {
                 {t("notes.upload.transcriptionComplete")}
               </span>
               <div className="flex items-center gap-1.5">
-                <Button variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={copyTranscript}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs gap-1"
+                  onClick={copyTranscript}
+                >
                   {copied ? <Check size={12} /> : <Copy size={12} />}
                   {copied ? t("controlPanel.history.copiedTitle") : t("common.copy")}
                 </Button>
