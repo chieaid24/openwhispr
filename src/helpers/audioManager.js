@@ -14,12 +14,47 @@ import { evaluateFinishedRecording } from "./recordingValidation";
 import { matchesDictionaryPrompt } from "../utils/dictionaryEchoFilter.js";
 import { getDictionaryHintWords } from "../utils/snippets";
 
-const RECORDING_TIMESLICE_MS = 250; // flush chunks periodically so short recordings still carry audio frames. See #871.
+// Capture PCM at whisper.cpp's native input format so no per-dictation
+// resample/convert step (ffmpeg) is needed between the mic and the model.
+const CAPTURE_SAMPLE_RATE = 16000;
+// ~256ms per worklet post at 16kHz.
+const WORKLET_BUFFER_SAMPLES = 4096;
+const WORKLET_FLUSH_TIMEOUT_MS = 500;
+
+// Minimal 16-bit mono PCM WAV wrapper around captured samples.
+function buildWavBuffer(chunks, sampleRate) {
+  let totalSamples = 0;
+  for (const c of chunks) totalSamples += c.length;
+  const dataSize = totalSamples * 2;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+  const writeString = (offset, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeString(0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeString(8, "WAVE");
+  writeString(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeString(36, "data");
+  view.setUint32(40, dataSize, true);
+  const out = new Int16Array(buffer, 44);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.length;
+  }
+  return buffer;
+}
 
 class AudioManager {
   constructor() {
-    this.mediaRecorder = null;
-    this.audioChunks = [];
     this.isRecording = false;
     this.isProcessing = false;
     this.onStateChange = null;
@@ -40,6 +75,52 @@ class AudioManager {
     this.lastAudioBlob = null;
     this.lastAudioMetadata = null;
     this._localSpeechGateState = null;
+  }
+
+  getWorkletBlobUrl() {
+    if (this._workletBlobUrl) return this._workletBlobUrl;
+    const code = `
+const BUFFER_SIZE = ${WORKLET_BUFFER_SAMPLES};
+class PCMCaptureProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this._buffer = new Int16Array(BUFFER_SIZE);
+    this._offset = 0;
+    this._stopped = false;
+    this.port.onmessage = (event) => {
+      if (event.data === "stop") {
+        if (this._offset > 0) {
+          const partial = this._buffer.slice(0, this._offset);
+          this.port.postMessage(partial.buffer, [partial.buffer]);
+          this._offset = 0;
+        }
+        this.port.postMessage("flushed");
+        this._stopped = true;
+      }
+    };
+  }
+  process(inputs) {
+    if (this._stopped) return false;
+    const input = inputs[0]?.[0];
+    if (!input) return true;
+    for (let i = 0; i < input.length; i++) {
+      const s = Math.max(-1, Math.min(1, input[i]));
+      this._buffer[this._offset++] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      if (this._offset >= BUFFER_SIZE) {
+        this.port.postMessage(this._buffer.buffer, [this._buffer.buffer]);
+        this._buffer = new Int16Array(BUFFER_SIZE);
+        this._offset = 0;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor("pcm-capture-processor", PCMCaptureProcessor);
+`;
+    this._workletBlobUrl = URL.createObjectURL(
+      new Blob([code], { type: "application/javascript" })
+    );
+    return this._workletBlobUrl;
   }
 
   getCustomDictionaryPrompt() {
@@ -125,7 +206,7 @@ class AudioManager {
   async warmupMicDriver() {
     if (this.micDriverWarmedUp) return;
     // Skip while a recording is active so we don't double-acquire the mic. See #871.
-    if (this.isRecording || this.isProcessing || this.mediaRecorder?.state === "recording") return;
+    if (this.isRecording || this.isProcessing) return;
     try {
       const constraints = await this.getAudioConstraints();
       const tempStream = await navigator.mediaDevices.getUserMedia(constraints);
@@ -139,7 +220,7 @@ class AudioManager {
 
   async startRecording(forceDefaultMic = false) {
     try {
-      if (this.isRecording || this.isProcessing || this.mediaRecorder?.state === "recording") {
+      if (this.isRecording || this.isProcessing) {
         return false;
       }
 
@@ -170,21 +251,26 @@ class AudioManager {
         );
       }
 
+      // One 16kHz context feeds both the speech gate analyser and the PCM
+      // capture worklet, so the captured samples are already in whisper.cpp's
+      // required format and no ffmpeg conversion runs per dictation.
+      this._micStream = micStream;
+      this._audioContext = new AudioContext({ sampleRate: CAPTURE_SAMPLE_RATE });
+      if (this._audioContext.state === "suspended") {
+        // Not awaited — resume() can hang when the output device is wedged.
+        this._audioContext.resume().catch(() => {});
+      }
+      const sourceNode = this._audioContext.createMediaStreamSource(micStream);
+
       try {
-        this._silenceCtx = new AudioContext();
-        if (this._silenceCtx.state === "suspended") {
-          // Not awaited — resume() can hang when the output device is wedged.
-          this._silenceCtx.resume().catch(() => {});
-        }
-        this._silenceAnalyser = this._silenceCtx.createAnalyser();
+        this._silenceAnalyser = this._audioContext.createAnalyser();
         this._silenceAnalyser.fftSize = 2048;
-        const sourceNode = this._silenceCtx.createMediaStreamSource(micStream);
         sourceNode.connect(this._silenceAnalyser);
         this._localSpeechGateState = createLocalSpeechGateState();
         const dataArray = new Uint8Array(this._silenceAnalyser.fftSize);
         this._silenceInterval = setInterval(() => {
           // A stalled context reads flat silence; recording no windows fails the gate open.
-          if (this._silenceCtx?.state !== "running") return;
+          if (this._audioContext?.state !== "running") return;
           this._silenceAnalyser.getByteTimeDomainData(dataArray);
           let sum = 0;
           let peak = 0;
@@ -202,78 +288,32 @@ class AudioManager {
         this._localSpeechGateState = null;
       }
 
-      this.mediaRecorder = new MediaRecorder(micStream);
-      this.audioChunks = [];
+      await this._audioContext.audioWorklet.addModule(this.getWorkletBlobUrl());
+      this._pcmNode = new AudioWorkletNode(this._audioContext, "pcm-capture-processor", {
+        numberOfInputs: 1,
+        numberOfOutputs: 0,
+        channelCount: 1,
+      });
+      this._pcmChunks = [];
       this._receivedAudioData = false;
-      this.recordingStartTime = Date.now();
-      this.recordingMimeType = this.mediaRecorder.mimeType || "audio/webm";
-
-      this.mediaRecorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) {
-          this._receivedAudioData = true;
-          this.audioChunks.push(event.data);
-        }
-      };
-
-      this.mediaRecorder.onstop = async () => {
-        this.teardownSpeechGate();
-
-        this.isRecording = false;
-        this.isProcessing = true;
-        this.onStateChange?.({ isRecording: false, isProcessing: true });
-
-        const audioBlob = new Blob(this.audioChunks, { type: this.recordingMimeType });
-        this.lastAudioBlob = audioBlob;
-
-        logger.info(
-          "Recording stopped",
-          {
-            blobSize: audioBlob.size,
-            blobType: audioBlob.type,
-            chunksCount: this.audioChunks.length,
-          },
-          "audio"
-        );
-
-        const durationSeconds = this.recordingStartTime
-          ? (Date.now() - this.recordingStartTime) / 1000
-          : null;
-        this.recordingStartTime = null;
-
-        // Drop header-only / no-frame recordings before they crash FFmpeg. See #871.
-        const recordingCheck = evaluateFinishedRecording({
-          blobSize: audioBlob.size,
-          receivedAudioData: this._receivedAudioData,
-        });
-        if (!recordingCheck.usable) {
-          logger.info(
-            "Dropping degenerate recording before transcription",
-            {
-              blobSize: audioBlob.size,
-              reason: recordingCheck.reason,
-              receivedAudioData: this._receivedAudioData,
-            },
-            "audio"
-          );
-          this.isProcessing = false;
-          this._localSpeechGateState = null;
-          this.onStateChange?.({ isRecording: false, isProcessing: false });
-          this.onTranscriptionComplete?.({ success: true, text: "" });
-          micStream.getTracks().forEach((track) => track.stop());
+      this._flushResolve = null;
+      this._pcmNode.port.onmessage = (event) => {
+        if (event.data === "flushed") {
+          this._flushResolve?.();
           return;
         }
-
-        await this.processAudio(audioBlob, { durationSeconds });
-
-        micStream.getTracks().forEach((track) => track.stop());
+        this._receivedAudioData = true;
+        this._pcmChunks.push(new Int16Array(event.data));
       };
+      sourceNode.connect(this._pcmNode);
 
-      this.mediaRecorder.start(RECORDING_TIMESLICE_MS);
+      this.recordingStartTime = Date.now();
       this.isRecording = true;
       this.onStateChange?.({ isRecording: true, isProcessing: false });
 
       return true;
     } catch (error) {
+      this._teardownCapture();
       if (isStaleDeviceError(error) && !forceDefaultMic) {
         // Pinned mic is gone (Chromium rotates IDs / device unplugged). Retry once on the default mic. See #900.
         logger.warn("Pinned microphone unavailable, retrying on default mic", {}, "audio");
@@ -305,62 +345,133 @@ class AudioManager {
     }
   }
 
-  stopRecording() {
-    if (this.mediaRecorder?.state === "recording") {
-      this.mediaRecorder.stop();
-      return true;
-    }
-    return false;
+  // Ask the worklet to flush its partial buffer, then wait for the sentinel so
+  // the tail of speech isn't cut off. Bounded so a wedged audio thread can't
+  // hang the stop path.
+  _flushWorklet() {
+    if (!this._pcmNode) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timeout = setTimeout(resolve, WORKLET_FLUSH_TIMEOUT_MS);
+      this._flushResolve = () => {
+        clearTimeout(timeout);
+        resolve();
+      };
+      this._pcmNode.port.postMessage("stop");
+    });
   }
 
-  teardownSpeechGate() {
+  _teardownCapture() {
     if (this._silenceInterval) {
       clearInterval(this._silenceInterval);
       this._silenceInterval = null;
     }
-    this._silenceCtx?.close().catch(() => {});
-    this._silenceCtx = null;
     this._silenceAnalyser = null;
+    if (this._pcmNode) {
+      this._pcmNode.port.onmessage = null;
+      try {
+        this._pcmNode.disconnect();
+      } catch {}
+      this._pcmNode = null;
+    }
+    this._flushResolve = null;
+    this._audioContext?.close().catch(() => {});
+    this._audioContext = null;
+    this._micStream?.getTracks().forEach((track) => track.stop());
+    this._micStream = null;
+  }
+
+  stopRecording() {
+    if (!this.isRecording) {
+      return false;
+    }
+    void this._finalizeRecording();
+    return true;
+  }
+
+  async _finalizeRecording() {
+    this.isRecording = false;
+    this.isProcessing = true;
+    this.onStateChange?.({ isRecording: false, isProcessing: true });
+
+    const durationSeconds = this.recordingStartTime
+      ? (Date.now() - this.recordingStartTime) / 1000
+      : null;
+    this.recordingStartTime = null;
+
+    await this._flushWorklet();
+    const chunks = this._pcmChunks;
+    this._pcmChunks = [];
+    const receivedAudioData = this._receivedAudioData;
+    this._teardownCapture();
+
+    const wavBuffer = buildWavBuffer(chunks, CAPTURE_SAMPLE_RATE);
+    const audioBlob = new Blob([wavBuffer], { type: "audio/wav" });
+    this.lastAudioBlob = audioBlob;
+
+    logger.info(
+      "Recording stopped",
+      {
+        blobSize: audioBlob.size,
+        blobType: audioBlob.type,
+        chunksCount: chunks.length,
+      },
+      "audio"
+    );
+
+    // Drop header-only / no-frame recordings before transcription. See #871.
+    const recordingCheck = evaluateFinishedRecording({
+      blobSize: audioBlob.size,
+      receivedAudioData,
+    });
+    if (!recordingCheck.usable) {
+      logger.info(
+        "Dropping degenerate recording before transcription",
+        {
+          blobSize: audioBlob.size,
+          reason: recordingCheck.reason,
+          receivedAudioData,
+        },
+        "audio"
+      );
+      this.isProcessing = false;
+      this._localSpeechGateState = null;
+      this.onStateChange?.({ isRecording: false, isProcessing: false });
+      this.onTranscriptionComplete?.({ success: true, text: "" });
+      return;
+    }
+
+    await this.processAudio(audioBlob, { durationSeconds });
   }
 
   cancelRecording() {
-    if (this.mediaRecorder && this.mediaRecorder.state === "recording") {
-      this.mediaRecorder.onstop = () => {
-        this.teardownSpeechGate();
-        this._localSpeechGateState = null;
-
-        const durationSeconds = this.recordingStartTime
-          ? (Date.now() - this.recordingStartTime) / 1000
-          : null;
-        const shouldSave =
-          shouldSaveDiscardedRecording(getSettings(), durationSeconds) &&
-          this.audioChunks.length > 0;
-        const blob = shouldSave
-          ? new Blob(this.audioChunks, { type: this.recordingMimeType })
-          : null;
-
-        this.isRecording = false;
-        this.isProcessing = false;
-        this.audioChunks = [];
-        this.recordingStartTime = null;
-        this.onStateChange?.({ isRecording: false, isProcessing: false });
-
-        if (blob) {
-          this.saveDiscardedTranscription(blob, durationSeconds).catch((err) => {
-            logger.warn("Failed to save discarded transcription", { error: err.message }, "audio");
-          });
-        }
-      };
-
-      this.mediaRecorder.stop();
-
-      if (this.mediaRecorder.stream) {
-        this.mediaRecorder.stream.getTracks().forEach((track) => track.stop());
-      }
-
-      return true;
+    if (!this.isRecording) {
+      return false;
     }
-    return false;
+
+    this.isRecording = false;
+    this._localSpeechGateState = null;
+
+    const durationSeconds = this.recordingStartTime
+      ? (Date.now() - this.recordingStartTime) / 1000
+      : null;
+    this.recordingStartTime = null;
+
+    const chunks = this._pcmChunks;
+    this._pcmChunks = [];
+    this._teardownCapture();
+
+    this.onStateChange?.({ isRecording: false, isProcessing: false });
+
+    const shouldSave =
+      shouldSaveDiscardedRecording(getSettings(), durationSeconds) && chunks.length > 0;
+    if (shouldSave) {
+      const blob = new Blob([buildWavBuffer(chunks, CAPTURE_SAMPLE_RATE)], { type: "audio/wav" });
+      this.saveDiscardedTranscription(blob, durationSeconds).catch((err) => {
+        logger.warn("Failed to save discarded transcription", { error: err.message }, "audio");
+      });
+    }
+
+    return true;
   }
 
   cancelProcessing() {
@@ -661,14 +772,9 @@ class AudioManager {
   }
 
   cleanup() {
-    this.teardownSpeechGate();
-    if (this.mediaRecorder && this.mediaRecorder.state === "recording") {
-      this.mediaRecorder.stop();
-    }
-    if (this.mediaRecorder?.stream) {
-      this.mediaRecorder.stream.getTracks().forEach((track) => track.stop());
-    }
-    this.mediaRecorder = null;
+    this.isRecording = false;
+    this._pcmChunks = [];
+    this._teardownCapture();
     navigator.mediaDevices?.removeEventListener?.("devicechange", this._onDeviceChange);
   }
 }

@@ -16,7 +16,7 @@ const { sanitizeWhisperVadConfig, DEFAULT_WHISPER_VAD_CONFIG } = require("./whis
 const PORT_RANGE_START = 8178;
 const PORT_RANGE_END = 8199;
 const STARTUP_TIMEOUT_MS = 30000;
-const HEALTH_CHECK_INTERVAL_MS = 5000;
+const HEALTH_CHECK_INTERVAL_MS = 30000;
 const HEALTH_CHECK_TIMEOUT_MS = 2000;
 const DEFAULT_WHISPER_THREADS = 4;
 const MAX_AUTO_WHISPER_THREADS = 12;
@@ -108,6 +108,21 @@ function getThreadSignature(resolution) {
   return `threads:${resolution.threads || "default"}`;
 }
 
+// True when the buffer is already canonical 16kHz mono 16-bit PCM WAV with the
+// standard 44-byte header (what the renderer's capture pipeline produces).
+function isWav16kMono16bit(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length <= 44) return false;
+  return (
+    buf.toString("ascii", 0, 4) === "RIFF" &&
+    buf.toString("ascii", 8, 12) === "WAVE" &&
+    buf.toString("ascii", 12, 16) === "fmt " &&
+    buf.readUInt16LE(20) === 1 &&
+    buf.readUInt16LE(22) === 1 &&
+    buf.readUInt32LE(24) === 16000 &&
+    buf.readUInt16LE(34) === 16
+  );
+}
+
 function isVadActive(options = {}) {
   return options.vadEnabled === true && !!options.vadModelPath;
 }
@@ -166,7 +181,6 @@ class WhisperServerManager extends EventEmitter {
     this.hostname = "127.0.0.1";
     this.port = null;
     this.ready = false;
-    this.isRemote = false;
     this.modelPath = null;
     this.startupPromise = null;
     this.healthCheckInterval = null;
@@ -321,48 +335,6 @@ class WhisperServerManager extends EventEmitter {
     return this.getServerBinaryPath() !== null;
   }
 
-  async connectRemote(url) {
-    const parsed = new URL(url);
-    const hostname = parsed.hostname;
-    const port = parseInt(parsed.port, 10) || (parsed.protocol === "https:" ? 443 : 80);
-
-    debugLogger.debug("Connecting to remote whisper-server", { hostname, port });
-
-    const reachable = await new Promise((resolve) => {
-      const req = http.request(
-        { hostname, port, path: "/", method: "GET", timeout: HEALTH_CHECK_TIMEOUT_MS },
-        (res) => {
-          resolve(true);
-          res.resume();
-        }
-      );
-      req.on("error", () => resolve(false));
-      req.on("timeout", () => {
-        req.destroy();
-        resolve(false);
-      });
-      req.end();
-    });
-
-    if (!reachable) {
-      throw new Error(`Remote whisper-server unreachable at ${hostname}:${port}`);
-    }
-
-    if (this.process) {
-      await this.stop();
-    }
-
-    this.hostname = hostname;
-    this.port = port;
-    this.ready = true;
-    this.isRemote = true;
-    this.canConvert = !!this.getFFmpegPath();
-
-    this.startHealthCheck();
-
-    debugLogger.info("Connected to remote whisper-server", { hostname, port });
-  }
-
   async findAvailablePort() {
     for (let port = PORT_RANGE_START; port <= PORT_RANGE_END; port++) {
       if (await isPortAvailable(port)) return port;
@@ -383,19 +355,15 @@ class WhisperServerManager extends EventEmitter {
     if (
       this.ready &&
       this.modelPath === modelPath &&
-      !this.isRemote &&
       this.vadSignature === nextVadSignature &&
       this.threadSignature === nextThreadSignature
     ) {
       return;
     }
 
-    if (this.process || this.isRemote) {
+    if (this.process) {
       await this.stop();
     }
-
-    this.isRemote = false;
-    this.hostname = "127.0.0.1";
     this.vadSignature = nextVadSignature;
     this.threadSignature = nextThreadSignature;
     this.startupPromise = this._doStart(modelPath, { ...options, threadResolution });
@@ -613,7 +581,7 @@ class WhisperServerManager extends EventEmitter {
   startHealthCheck() {
     this.stopHealthCheck();
     this.healthCheckInterval = setInterval(async () => {
-      if (!this.isRemote && !this.process) {
+      if (!this.process) {
         this.stopHealthCheck();
         return;
       }
@@ -632,7 +600,7 @@ class WhisperServerManager extends EventEmitter {
   }
 
   async transcribe(audioBuffer, options = {}) {
-    if (!this.ready || (!this.process && !this.isRemote)) {
+    if (!this.ready || !this.process) {
       throw new Error("whisper-server is not running");
     }
 
@@ -650,12 +618,15 @@ class WhisperServerManager extends EventEmitter {
 
     const { language, initialPrompt } = options;
 
-    // Always convert to 16kHz mono WAV - whisper.cpp requires this exact format
+    // whisper.cpp requires 16kHz mono WAV. The dictation path records in that
+    // format already, so conversion only runs for legacy stored audio (retry).
     let finalBuffer = audioBuffer;
-    if (!this.canConvert) {
-      throw new Error("FFmpeg not found - required for audio conversion");
+    if (!isWav16kMono16bit(audioBuffer)) {
+      if (!this.canConvert) {
+        throw new Error("FFmpeg not found - required for audio conversion");
+      }
+      finalBuffer = await this._convertToWav(audioBuffer);
     }
-    finalBuffer = await this._convertToWav(audioBuffer);
 
     const boundary = `----WhisperBoundary${Date.now()}`;
     const parts = [];
@@ -775,15 +746,6 @@ class WhisperServerManager extends EventEmitter {
   async stop() {
     this.stopHealthCheck();
 
-    if (this.isRemote) {
-      debugLogger.debug("Disconnecting from remote whisper-server");
-      this.ready = false;
-      this.isRemote = false;
-      this.hostname = "127.0.0.1";
-      this.port = null;
-      return;
-    }
-
     if (!this.process) {
       this.ready = false;
       return;
@@ -825,10 +787,9 @@ class WhisperServerManager extends EventEmitter {
   getStatus() {
     return {
       available: this.isAvailable(),
-      running: this.ready && (this.process !== null || this.isRemote),
+      running: this.ready && this.process !== null,
       port: this.port,
       hostname: this.hostname,
-      isRemote: this.isRemote,
       modelPath: this.modelPath,
       modelName: this.modelPath ? path.basename(this.modelPath, ".bin").replace("ggml-", "") : null,
     };
@@ -837,5 +798,6 @@ class WhisperServerManager extends EventEmitter {
 
 module.exports = WhisperServerManager;
 module.exports.buildWhisperServerArgs = buildWhisperServerArgs;
+module.exports.isWav16kMono16bit = isWav16kMono16bit;
 module.exports.getVadSignature = getVadSignature;
 module.exports.resolveWhisperThreads = resolveWhisperThreads;
