@@ -461,8 +461,6 @@ export default function SettingsPage({
     setNotificationsEnabled,
     audioCuesEnabled,
     setAudioCuesEnabled,
-    pauseMediaOnDictation,
-    setPauseMediaOnDictation,
     autoPasteEnabled,
     setAutoPasteEnabled,
     keepTranscriptionInClipboard,
@@ -1003,14 +1001,6 @@ export default function SettingsPage({
                     description={t("settingsPage.general.soundEffects.dictationSoundsDescription")}
                   >
                     <Toggle checked={audioCuesEnabled} onChange={setAudioCuesEnabled} />
-                  </SettingsRow>
-                </SettingsPanelRow>
-                <SettingsPanelRow>
-                  <SettingsRow
-                    label={t("settingsPage.general.soundEffects.pauseMedia")}
-                    description={t("settingsPage.general.soundEffects.pauseMediaDescription")}
-                  >
-                    <Toggle checked={pauseMediaOnDictation} onChange={setPauseMediaOnDictation} />
                   </SettingsRow>
                 </SettingsPanelRow>
               </SettingsPanel>

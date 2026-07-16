@@ -98,7 +98,6 @@
         "macos-globe-listener",
         "macos-fast-paste",
         "macos-text-monitor",
-        "macos-media-remote",
         "linux-fast-paste",
         "linux-text-monitor",
         "linux-key-listener*",

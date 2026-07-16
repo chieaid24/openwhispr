@@ -306,8 +306,6 @@ function useSettingsInternal() {
     setNotificationsEnabled: store.setNotificationsEnabled,
     audioCuesEnabled: store.audioCuesEnabled,
     setAudioCuesEnabled: store.setAudioCuesEnabled,
-    pauseMediaOnDictation: store.pauseMediaOnDictation,
-    setPauseMediaOnDictation: store.setPauseMediaOnDictation,
     floatingIconAutoHide: store.floatingIconAutoHide,
     setFloatingIconAutoHide: store.setFloatingIconAutoHide,
     startMinimized: store.startMinimized,

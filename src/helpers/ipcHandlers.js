@@ -1864,21 +1864,6 @@ class IPCHandlers {
     ipcMain.handle("open-sound-input-settings", () => openSystemSettings("sound"));
     ipcMain.handle("open-accessibility-settings", () => openSystemSettings("accessibility"));
 
-    ipcMain.handle("toggle-media-playback", () => {
-      const mediaPlayer = require("./mediaPlayer");
-      return mediaPlayer.toggleMedia();
-    });
-
-    ipcMain.handle("pause-media-playback", () => {
-      const mediaPlayer = require("./mediaPlayer");
-      return mediaPlayer.pauseMedia();
-    });
-
-    ipcMain.handle("resume-media-playback", () => {
-      const mediaPlayer = require("./mediaPlayer");
-      return mediaPlayer.resumeMedia();
-    });
-
     ipcMain.handle("request-microphone-access", async () => {
       if (process.platform !== "darwin") {
         return { granted: true, status: "granted" };

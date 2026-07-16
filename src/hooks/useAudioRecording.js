@@ -39,9 +39,6 @@ export const useAudioRecording = (toast, options = {}) => {
       // A quick tap can end the recording inside the start call itself (deferred
       // streaming stop) — don't pause media for a recording that already ended. See #1060.
       if (didStart && audioManagerRef.current.getState().isRecording) {
-        if (getSettings().pauseMediaOnDictation) {
-          window.electronAPI?.pauseMediaPlayback?.();
-        }
         window.electronAPI?.registerCancelHotkey?.("Escape");
         void playStartCue();
       }
@@ -87,10 +84,6 @@ export const useAudioRecording = (toast, options = {}) => {
       onStateChange: ({ isRecording, isProcessing, isStreaming }) => {
         if (!isRecording) {
           window.electronAPI?.unregisterCancelHotkey?.();
-          // Resume media the instant recording ends, not after transcription.
-          if (wasRecordingRef.current && getSettings().pauseMediaOnDictation) {
-            window.electronAPI?.resumeMediaPlayback?.();
-          }
         }
         wasRecordingRef.current = isRecording;
         setIsRecording(isRecording);
@@ -109,9 +102,6 @@ export const useAudioRecording = (toast, options = {}) => {
           variant: "destructive",
           duration: error.code === "AUTH_EXPIRED" ? 8000 : undefined,
         });
-        if (getSettings().pauseMediaOnDictation) {
-          window.electronAPI?.resumeMediaPlayback?.();
-        }
       },
       onPartialTranscript: (text) => {
         setPartialTranscript(text);
@@ -239,9 +229,6 @@ export const useAudioRecording = (toast, options = {}) => {
     });
 
     const handleNoAudioDetected = () => {
-      if (getSettings().pauseMediaOnDictation) {
-        window.electronAPI?.resumeMediaPlayback?.();
-      }
       toast({
         title: t("hooks.audioRecording.noAudio.title"),
         description: t("hooks.audioRecording.noAudio.description"),
@@ -268,9 +255,6 @@ export const useAudioRecording = (toast, options = {}) => {
     if (audioManagerRef.current) {
       window.electronAPI?.unregisterCancelHotkey?.();
       const state = audioManagerRef.current.getState();
-      if (getSettings().pauseMediaOnDictation) {
-        window.electronAPI?.resumeMediaPlayback?.();
-      }
       if (state.isStreaming) {
         return await audioManagerRef.current.stopStreamingRecording();
       }
