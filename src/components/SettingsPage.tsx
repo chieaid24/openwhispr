@@ -507,10 +507,7 @@ export default function SettingsPage({
       onConfirm: async () => {
         setIsRemovingModels(true);
         try {
-          const results = await Promise.allSettled([
-            window.electronAPI?.deleteAllWhisperModels?.(),
-            window.electronAPI?.modelDeleteAll?.(),
-          ]);
+          const results = await Promise.allSettled([window.electronAPI?.deleteAllWhisperModels?.()]);
 
           const anyFailed = results.some(
             (r) =>

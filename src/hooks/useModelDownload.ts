@@ -16,19 +16,12 @@ export interface DownloadProgress {
   eta?: number;
 }
 
-export type ModelType = "whisper" | "llm";
+export type ModelType = "whisper";
 
 interface UseModelDownloadOptions {
   modelType: ModelType;
   onDownloadComplete?: () => void;
   onModelsCleared?: () => void;
-}
-
-interface LLMDownloadProgressData {
-  modelId: string;
-  progress: number;
-  downloadedSize: number;
-  totalSize: number;
 }
 
 export function formatETA(seconds: number): string {
@@ -58,10 +51,9 @@ function getDownloadErrorMessage(t: TFunction, error: string, code?: string): st
 }
 
 export function useModelDownload({
-  modelType,
   onDownloadComplete,
   onModelsCleared,
-}: UseModelDownloadOptions) {
+}: Omit<UseModelDownloadOptions, "modelType"> & { modelType?: ModelType }) {
   const { t } = useTranslation();
   const [downloadingModel, setDownloadingModel] = useState<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<DownloadProgress>({
@@ -139,36 +131,12 @@ export function useModelDownload({
     [t]
   );
 
-  const handleLLMProgress = useCallback((_event: unknown, data: LLMDownloadProgressData) => {
-    if (isCancellingRef.current) return;
-
-    const now = Date.now();
-    const isComplete = data.progress >= 100;
-    if (!isComplete && now - lastProgressUpdateRef.current < PROGRESS_THROTTLE_MS) {
-      return;
-    }
-    lastProgressUpdateRef.current = now;
-
-    setDownloadProgress({
-      percentage: data.progress || 0,
-      downloadedBytes: data.downloadedSize || 0,
-      totalBytes: data.totalSize || 0,
-    });
-  }, []);
-
   useEffect(() => {
-    let dispose: (() => void) | undefined;
-
-    if (modelType === "whisper") {
-      dispose = window.electronAPI?.onWhisperDownloadProgress(handleWhisperProgress);
-    } else {
-      dispose = window.electronAPI?.onModelDownloadProgress(handleLLMProgress);
-    }
-
+    const dispose = window.electronAPI?.onWhisperDownloadProgress(handleWhisperProgress);
     return () => {
       dispose?.();
     };
-  }, [handleWhisperProgress, handleLLMProgress, modelType]);
+  }, [handleWhisperProgress]);
 
   const downloadModel = useCallback(
     async (modelId: string, onSelectAfterDownload?: (id: string) => void) => {
@@ -188,35 +156,20 @@ export function useModelDownload({
 
         let success = false;
 
-        if (modelType === "whisper") {
-          const result = await window.electronAPI?.downloadWhisperModel(modelId);
-          if (!result?.success && !result?.error?.includes("interrupted by user")) {
-            const msg = getDownloadErrorMessage(
-              t,
-              result?.error || t("hooks.modelDownload.errors.unknown"),
-              result?.code
-            );
-            setDownloadError(msg);
-            showAlertDialog({
-              title: t("hooks.modelDownload.downloadFailed.title"),
-              description: msg,
-            });
-          } else {
-            success = result?.success ?? false;
-          }
+        const result = await window.electronAPI?.downloadWhisperModel(modelId);
+        if (!result?.success && !result?.error?.includes("interrupted by user")) {
+          const msg = getDownloadErrorMessage(
+            t,
+            result?.error || t("hooks.modelDownload.errors.unknown"),
+            result?.code
+          );
+          setDownloadError(msg);
+          showAlertDialog({
+            title: t("hooks.modelDownload.downloadFailed.title"),
+            description: msg,
+          });
         } else {
-          const result = (await window.electronAPI?.modelDownload?.(modelId)) as unknown as
-            { success: boolean; error?: string; code?: string } | undefined;
-          if (result && !result.success && result.error) {
-            const msg = getDownloadErrorMessage(t, result.error, result.code);
-            setDownloadError(msg);
-            showAlertDialog({
-              title: t("hooks.modelDownload.downloadFailed.title"),
-              description: msg,
-            });
-          } else {
-            success = result?.success ?? false;
-          }
+          success = result?.success ?? false;
         }
 
         if (success) {
@@ -253,27 +206,19 @@ export function useModelDownload({
         setDownloadProgress({ percentage: 0, downloadedBytes: 0, totalBytes: 0 });
       }
     },
-    [downloadingModel, modelType, showAlertDialog, toast, t]
+    [downloadingModel, showAlertDialog, toast, t]
   );
 
   const deleteModel = useCallback(
     async (modelId: string, onComplete?: () => void) => {
       try {
-        if (modelType === "whisper") {
-          const result = await window.electronAPI?.deleteWhisperModel(modelId);
-          if (result?.success) {
-            toast({
-              title: t("hooks.modelDownload.modelDeleted.title"),
-              description: t("hooks.modelDownload.modelDeleted.descriptionWithSpace", {
-                sizeMb: result.freed_mb,
-              }),
-            });
-          }
-        } else {
-          await window.electronAPI?.modelDelete?.(modelId);
+        const result = await window.electronAPI?.deleteWhisperModel(modelId);
+        if (result?.success) {
           toast({
             title: t("hooks.modelDownload.modelDeleted.title"),
-            description: t("hooks.modelDownload.modelDeleted.description"),
+            description: t("hooks.modelDownload.modelDeleted.descriptionWithSpace", {
+              sizeMb: result.freed_mb,
+            }),
           });
         }
         onComplete?.();
@@ -285,7 +230,7 @@ export function useModelDownload({
         });
       }
     },
-    [modelType, toast, showAlertDialog, t]
+    [toast, showAlertDialog, t]
   );
 
   const cancelDownload = useCallback(async () => {
@@ -294,11 +239,7 @@ export function useModelDownload({
     setIsCancelling(true);
     isCancellingRef.current = true;
     try {
-      if (modelType === "whisper") {
-        await window.electronAPI?.cancelWhisperDownload();
-      } else {
-        await window.electronAPI?.modelCancelDownload?.(downloadingModel);
-      }
+      await window.electronAPI?.cancelWhisperDownload();
       toast({
         title: t("hooks.modelDownload.downloadCancelled.title"),
         description: t("hooks.modelDownload.downloadCancelled.description"),
@@ -312,7 +253,7 @@ export function useModelDownload({
       setDownloadProgress({ percentage: 0, downloadedBytes: 0, totalBytes: 0 });
       onDownloadCompleteRef.current?.();
     }
-  }, [downloadingModel, isCancelling, modelType, toast, t]);
+  }, [downloadingModel, isCancelling, toast, t]);
 
   const isDownloading = downloadingModel !== null;
   const isDownloadingModel = useCallback(
