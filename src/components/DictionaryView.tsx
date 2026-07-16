@@ -1,15 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  BookOpen,
-  CornerDownLeft,
-  Download,
-  Pencil,
-  Plus,
-  Sparkles,
-  Upload,
-  X,
-} from "lucide-react";
+import { BookOpen, CornerDownLeft, Download, Pencil, Plus, Upload, X } from "lucide-react";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Button } from "./ui/button";
@@ -18,7 +9,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
 import { useToast } from "./ui/useToast";
 import SnippetsView from "./SnippetsView";
 import { useSettings } from "../hooks/useSettings";
-import { getAgentName } from "../utils/agentName";
 
 const parseWords = (text: string): string[] =>
   text
@@ -29,7 +19,6 @@ const parseWords = (text: string): string[] =>
 export default function DictionaryView() {
   const { t } = useTranslation();
   const { customDictionary, setCustomDictionary } = useSettings();
-  const agentName = getAgentName();
   const { toast } = useToast();
 
   const [newWord, setNewWord] = useState("");
@@ -42,16 +31,13 @@ export default function DictionaryView() {
 
   const pendingImportCount = useMemo(() => parseWords(bulkText).length, [bulkText]);
 
-  const userWords = useMemo(
-    () => customDictionary.filter((w) => w !== agentName),
-    [customDictionary, agentName]
-  );
-
   const searchQuery = newWord.trim().toLowerCase();
   const visibleWords = useMemo(
     () =>
-      searchQuery ? userWords.filter((w) => w.toLowerCase().includes(searchQuery)) : userWords,
-    [userWords, searchQuery]
+      searchQuery
+        ? customDictionary.filter((w) => w.toLowerCase().includes(searchQuery))
+        : customDictionary,
+    [customDictionary, searchQuery]
   );
 
   const addWords = useCallback(
@@ -122,7 +108,7 @@ export default function DictionaryView() {
       </div>
       <h4 className="text-xs font-semibold text-foreground mb-1">{t("dictionary.emptyTitle")}</h4>
       <p className="text-xs text-foreground/30 leading-relaxed max-w-[240px] mb-4">
-        {t("dictionary.emptyDescription", { agentName })}
+        {t("dictionary.emptyDescription")}
       </p>
       <Button size="sm" onClick={() => addInputRef.current?.focus()}>
         <Plus size={12} />
@@ -145,7 +131,7 @@ export default function DictionaryView() {
         onOpenChange={setConfirmClear}
         title={t("dictionary.clearTitle")}
         description={t("dictionary.clearDescription")}
-        onConfirm={() => setCustomDictionary(customDictionary.filter((w) => w === agentName))}
+        onConfirm={() => setCustomDictionary([])}
         variant="destructive"
       />
 
@@ -237,20 +223,9 @@ export default function DictionaryView() {
             </div>
           )}
 
-          {/* ─── Agent name (always recognized) ─── */}
-          <div className="rounded-md border border-primary/15 dark:border-primary/20 bg-primary/3 dark:bg-primary/6 px-4 py-2.5 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <Sparkles size={11} className="text-primary/70 shrink-0" />
-              <span className="text-xs font-medium text-primary truncate">{agentName}</span>
-            </div>
-            <span className="text-xs text-foreground/25 shrink-0">
-              {t("dictionary.agentDefault")}
-            </span>
-          </div>
-
           {/* ─── Dictionary list ─── */}
           <div className="rounded-md border border-foreground/8 dark:border-white/6 bg-foreground/[0.02] dark:bg-white/[0.03] px-4 py-3">
-            {userWords.length > 0 && (
+            {customDictionary.length > 0 && (
               <>
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold text-foreground/40">
@@ -277,7 +252,7 @@ export default function DictionaryView() {
               </>
             )}
 
-            {userWords.length === 0 ? (
+            {customDictionary.length === 0 ? (
               emptyState
             ) : visibleWords.length === 0 ? (
               <p className="py-6 text-xs text-foreground/20 text-center">

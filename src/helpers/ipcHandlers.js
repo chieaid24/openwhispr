@@ -1,18 +1,12 @@
 const { ipcMain, app, shell, BrowserWindow, systemPreferences } = require("electron");
 const path = require("path");
 const fs = require("fs");
-const os = require("os");
-const crypto = require("crypto");
 const debugLogger = require("./debugLogger");
 const { i18nMain, changeLanguage } = require("./i18nMain");
 const AudioStorageManager = require("./audioStorage");
 
 const { applySmartSpacing } = require("./smartSpacing");
-const {
-  DEFAULT_WHISPER_VAD_CONFIG,
-  sanitizeWhisperVadConfig,
-  resolveContextSileroEnabled,
-} = require("./whisperVadConfig");
+const { DEFAULT_WHISPER_VAD_CONFIG, sanitizeWhisperVadConfig } = require("./whisperVadConfig");
 
 // Debounce delay: wait for user to stop typing before processing corrections
 const AUTO_LEARN_DEBOUNCE_MS = 1500;
@@ -44,33 +38,22 @@ class IPCHandlers {
     this._autoLearnDebounceTimer = null;
     this._autoLearnLatestData = null;
     this._textEditHandler = null;
-    this._activeRecordingPipeline = null;
     this.audioStorageManager = new AudioStorageManager();
     this._audioCleanupInterval = null;
     this.whisperVadSettings = {
       dictationSileroEnabled: true,
-      noteRecordingSileroEnabled: true,
-      meetingSileroEnabled: true,
       ...DEFAULT_WHISPER_VAD_CONFIG,
     };
     this._setupTextEditMonitor();
     this._setupAudioCleanup();
     this._logDetectedGpus();
     this.setupHandlers();
-
-    if (this.whisperManager?.serverManager) {
-      this.whisperManager.serverManager.on("cuda-fallback", () => {
-        this.broadcastToWindows("cuda-fallback-notification", {});
-      });
-    }
   }
 
   _getWhisperVadSettings() {
     const current = this.whisperVadSettings || {};
     return {
       dictationSileroEnabled: current.dictationSileroEnabled !== false,
-      noteRecordingSileroEnabled: current.noteRecordingSileroEnabled !== false,
-      meetingSileroEnabled: current.meetingSileroEnabled !== false,
       ...sanitizeWhisperVadConfig(current),
     };
   }
@@ -80,16 +63,11 @@ class IPCHandlers {
     return this._getWhisperVadSettings();
   }
 
-  _resolveWhisperVadOptions(context) {
+  _resolveWhisperVadOptions() {
     const settings = this._getWhisperVadSettings();
-    const {
-      dictationSileroEnabled,
-      noteRecordingSileroEnabled,
-      meetingSileroEnabled,
-      ...vadConfig
-    } = settings;
+    const { dictationSileroEnabled, ...vadConfig } = settings;
     return {
-      vadEnabled: resolveContextSileroEnabled(settings, context),
+      vadEnabled: dictationSileroEnabled,
       vadConfig,
     };
   }
@@ -213,7 +191,7 @@ class IPCHandlers {
 
       if (corrections.length > 0) {
         const updatedDict = [...currentDict, ...corrections];
-        const saveResult = this.databaseManager.setDictionary(updatedDict, "learned");
+        const saveResult = this.databaseManager.setDictionary(updatedDict);
 
         if (saveResult?.success === false) {
           debugLogger.debug("[AutoLearn] Failed to save dictionary", { error: saveResult.error });
@@ -300,20 +278,8 @@ class IPCHandlers {
       this.windowManager.showDictationPanel();
     });
 
-    ipcMain.handle("force-stop-dictation", () => {
-      if (this.windowManager?.forceStopMacCompoundPush) {
-        this.windowManager.forceStopMacCompoundPush("manual");
-      }
-      return { success: true };
-    });
-
     ipcMain.handle("set-main-window-interactivity", (event, shouldCapture) => {
       this.windowManager.setMainWindowInteractivity(Boolean(shouldCapture));
-      return { success: true };
-    });
-
-    ipcMain.handle("set-notification-interactivity", (event, interactive) => {
-      this.windowManager.setNotificationInteractivity(Boolean(interactive));
       return { success: true };
     });
 
@@ -370,33 +336,11 @@ class IPCHandlers {
       return result;
     });
 
-    ipcMain.handle("get-audio-path", async (event, id) => {
-      return this.audioStorageManager.getAudioPath(id);
-    });
-
     ipcMain.handle("show-audio-in-folder", async (event, id) => {
       const filePath = this.audioStorageManager.getAudioPath(id);
       if (!filePath) return { success: false };
       shell.showItemInFolder(filePath);
       return { success: true };
-    });
-
-    ipcMain.handle("get-audio-buffer", async (event, id) => {
-      const buffer = this.audioStorageManager.getAudioBuffer(id);
-      return buffer ? buffer.buffer : null;
-    });
-
-    ipcMain.handle("delete-transcription-audio", async (event, id) => {
-      const result = this.audioStorageManager.deleteAudio(id);
-      if (result.success) {
-        this.databaseManager.updateTranscriptionAudio(id, {
-          hasAudio: 0,
-          audioDurationMs: null,
-          provider: null,
-          model: null,
-        });
-      }
-      return result;
     });
 
     ipcMain.handle("get-audio-storage-usage", async () => {
@@ -420,10 +364,6 @@ class IPCHandlers {
         );
       }
       return result;
-    });
-
-    ipcMain.handle("get-transcription-by-id", async (event, id) => {
-      return this.databaseManager.getTranscriptionById(id);
     });
 
     // Dictionary handlers
@@ -450,14 +390,6 @@ class IPCHandlers {
       return this.databaseManager.setDictionary(words);
     });
 
-    ipcMain.handle("db-broadcast-dictionary-updated", async () => {
-      // Emit the normalized list straight from SQLite so renderers see the
-      // post-dedupe truth, never a caller-supplied payload.
-      const words = this.databaseManager.getDictionary();
-      this.broadcastToWindows("dictionary-updated", words);
-      return { success: true };
-    });
-
     ipcMain.handle("db-get-snippets", async () => {
       return this.databaseManager.getSnippets();
     });
@@ -467,12 +399,6 @@ class IPCHandlers {
         throw new Error("snippets must be an array");
       }
       return this.databaseManager.setSnippets(snippets);
-    });
-
-    ipcMain.handle("db-broadcast-snippets-updated", async () => {
-      const snippets = this.databaseManager.getSnippets();
-      this.broadcastToWindows("snippets-updated", snippets);
-      return { success: true };
     });
 
     ipcMain.handle("undo-learned-corrections", async (_event, words) => {
@@ -502,16 +428,6 @@ class IPCHandlers {
         return { success: false };
       }
     });
-
-    // Agent conversation handlers
-
-    // Notes sync
-
-    // Folders sync
-
-    // Conversations sync
-
-    // Transcriptions sync
 
     ipcMain.handle("export-dictionary", async (event, words) => {
       try {
@@ -589,18 +505,8 @@ class IPCHandlers {
       return this.clipboardManager.checkAccessibilityPermissions(silent);
     });
 
-    // Passes `true` to isTrustedAccessibilityClient to trigger the macOS system prompt
-    ipcMain.handle("prompt-accessibility-permission", async () => {
-      if (process.platform !== "darwin") return true;
-      return systemPreferences.isTrustedAccessibilityClient(true);
-    });
-
     ipcMain.handle("read-clipboard", async (event) => {
       return this.clipboardManager.readClipboard();
-    });
-
-    ipcMain.handle("write-clipboard", async (event, text) => {
-      return this.clipboardManager.writeClipboard(text, event.sender);
     });
 
     ipcMain.handle("check-paste-tools", async () => {
@@ -615,7 +521,7 @@ class IPCHandlers {
       });
 
       try {
-        const vadOptions = this._resolveWhisperVadOptions("dictation");
+        const vadOptions = this._resolveWhisperVadOptions();
         const result = await this.whisperManager.transcribeLocalWhisper(audioBlob, {
           ...options,
           ...vadOptions,
@@ -693,10 +599,6 @@ class IPCHandlers {
       return this.whisperManager.checkWhisperInstallation();
     });
 
-    ipcMain.handle("get-audio-diagnostics", async () => {
-      return this.whisperManager.getDiagnostics();
-    });
-
     ipcMain.handle("download-whisper-model", async (event, modelName) => {
       try {
         const result = await this.whisperManager.downloadWhisperModel(modelName, (progressData) => {
@@ -722,10 +624,6 @@ class IPCHandlers {
       }
     });
 
-    ipcMain.handle("check-model-status", async (event, modelName) => {
-      return this.whisperManager.checkModelStatus(modelName);
-    });
-
     ipcMain.handle("list-whisper-models", async (event) => {
       return this.whisperManager.listWhisperModels();
     });
@@ -742,39 +640,20 @@ class IPCHandlers {
       return this.whisperManager.cancelDownload();
     });
 
-    ipcMain.handle("whisper-server-start", async (event, modelName) => {
-      const useCuda =
-        process.env.WHISPER_CUDA_ENABLED === "true" && this.whisperCudaManager?.isDownloaded();
-      return this.whisperManager.startServer(modelName, { useCuda });
-    });
-
-    ipcMain.handle("whisper-server-stop", async () => {
-      return this.whisperManager.stopServer();
-    });
-
-    ipcMain.handle("whisper-server-status", async () => {
-      return this.whisperManager.getServerStatus();
-    });
-
-    ipcMain.handle("detect-gpu", async () => {
-      const { detectNvidiaGpu } = require("../utils/gpuDetection");
-      return detectNvidiaGpu();
-    });
-
     ipcMain.handle("list-gpus", async () => {
       const { listNvidiaGpus } = require("../utils/gpuDetection");
       return listNvidiaGpus();
     });
 
     ipcMain.handle("set-gpu-device-index", async (_event, purpose, uuid) => {
-      if (purpose !== "transcription" && purpose !== "intelligence") {
+      if (purpose !== "transcription") {
         return { success: false };
       }
       // Empty string clears the pinned GPU; otherwise require an nvidia-smi UUID. See #531.
       if (typeof uuid !== "string" || (uuid !== "" && !uuid.startsWith("GPU-"))) {
         return { success: false };
       }
-      const key = purpose === "intelligence" ? "INTELLIGENCE_GPU_UUID" : "TRANSCRIPTION_GPU_UUID";
+      const key = "TRANSCRIPTION_GPU_UUID";
       const oldUuid = process.env[key] || "";
       process.env[key] = uuid;
       this.environmentManager.saveAllKeysToEnvFile().catch((err) => {
@@ -810,11 +689,10 @@ class IPCHandlers {
     });
 
     ipcMain.handle("get-gpu-device-index", async (_event, purpose) => {
-      if (purpose !== "transcription" && purpose !== "intelligence") {
+      if (purpose !== "transcription") {
         return "";
       }
-      const key = purpose === "intelligence" ? "INTELLIGENCE_GPU_UUID" : "TRANSCRIPTION_GPU_UUID";
-      return process.env[key] || "";
+      return process.env.TRANSCRIPTION_GPU_UUID || "";
     });
 
     ipcMain.handle("get-cuda-whisper-status", async () => {
@@ -872,10 +750,6 @@ class IPCHandlers {
         await this.whisperManager.stopServer().catch(() => {});
       }
       return result;
-    });
-
-    ipcMain.handle("check-ffmpeg-availability", async (event) => {
-      return this.whisperManager.checkFFmpegAvailability();
     });
 
     ipcMain.handle("cleanup-app", async (event) => {
@@ -967,11 +841,6 @@ class IPCHandlers {
       ipcMain.emit("hotkey-listening-mode-changed", null, enabled);
       const hotkeyManager = this.windowManager.hotkeyManager;
 
-      // Restore from slot state only. A freshly captured hotkey is registered by
-      // its own update IPC (invoked before this one); re-binding it here would
-      // overwrite the primary on DE backends or leak untracked registrations.
-      const effectiveHotkey = hotkeyManager.getCurrentHotkey();
-
       const {
         isGlobeLikeHotkey,
         isModifierOnlyHotkey,
@@ -986,8 +855,7 @@ class IPCHandlers {
         isRightSideModifier(hotkey);
 
       if (enabled) {
-        // Entering capture mode — unregister ALL slots so none intercept keypresses.
-        // Dictation is always active; meeting and agent may or may not be set.
+        // Entering capture mode unregisters every slot so none intercept keypresses.
         const allSlots = hotkeyManager.slots;
         for (const [slot, info] of allSlots) {
           // Native-listener entries (null accelerator) are handled by stopping
@@ -1037,7 +905,7 @@ class IPCHandlers {
         // that capture is done. Idempotent — reads the current slot hotkeys.
         this.windowManager.reconcileNativeKeyListeners();
 
-        // Re-register non-dictation slots (meeting, agent) that were unregistered on capture enter
+        // Re-register any non-dictation slots that were unregistered during capture.
         for (const [slot, info] of hotkeyManager.slots) {
           const hotkeys = info?.hotkeys || [];
           if (slot === "dictation" || slot === "cancel" || hotkeys.length === 0 || !info?.callback)
@@ -1080,19 +948,6 @@ class IPCHandlers {
 
     ipcMain.handle("stop-window-drag", async (event) => {
       return await this.windowManager.stopWindowDrag();
-    });
-
-    ipcMain.handle("open-external", async (event, url) => {
-      try {
-        const { protocol } = new URL(url);
-        if (!["http:", "https:", "mailto:"].includes(protocol)) {
-          return { success: false, error: `Blocked URL scheme: ${protocol}` };
-        }
-        await shell.openExternal(url);
-        return { success: true };
-      } catch (error) {
-        return { success: false, error: error.message };
-      }
     });
 
     ipcMain.handle("get-auto-start-enabled", async () => {
@@ -1140,16 +995,8 @@ class IPCHandlers {
       return this.environmentManager.getActivationMode();
     });
 
-    ipcMain.handle("save-activation-mode", async (event, mode) => {
-      return this.environmentManager.saveActivationMode(mode);
-    });
-
     ipcMain.handle("get-ui-language", async () => {
       return this.environmentManager.getUiLanguage();
-    });
-
-    ipcMain.handle("save-ui-language", async (event, language) => {
-      return this.environmentManager.saveUiLanguage(language);
     });
 
     ipcMain.handle("set-ui-language", async (event, language) => {
@@ -1161,21 +1008,14 @@ class IPCHandlers {
       return { success: true, language: result.language };
     });
 
-    ipcMain.handle("save-all-keys-to-env", async () => {
-      return this.environmentManager.saveAllKeysToEnvFile();
-    });
-
     ipcMain.handle("sync-startup-preferences", async (event, prefs) => {
       const setVars = {};
       const clearVars = [];
 
-      if (prefs.useLocalWhisper && prefs.model) {
-        // Local mode with model selected - set provider and model for pre-warming
-        setVars.LOCAL_TRANSCRIPTION_PROVIDER = "whisper";
+      if (prefs.model) {
         setVars.LOCAL_WHISPER_MODEL = prefs.model;
       } else {
-        // No model selected - clear pre-warming vars
-        clearVars.push("LOCAL_TRANSCRIPTION_PROVIDER", "LOCAL_WHISPER_MODEL");
+        clearVars.push("LOCAL_WHISPER_MODEL");
       }
 
       this._syncStartupEnv(setVars, clearVars);
@@ -1265,8 +1105,8 @@ class IPCHandlers {
             ? preferredLanguage.split("-")[0]
             : undefined;
 
-        if (settings?.useLocalWhisper && this.whisperManager?.serverManager?.isAvailable?.()) {
-          const vadOptions = this._resolveWhisperVadOptions("dictation");
+        if (this.whisperManager?.serverManager?.isAvailable?.()) {
+          const vadOptions = this._resolveWhisperVadOptions();
           result = await this.whisperManager.transcribeLocalWhisper(buffer, {
             model: settings.whisperModel,
             language,
@@ -1305,21 +1145,6 @@ class IPCHandlers {
         if (error.code) {
           return { success: false, error: error.message, code: error.code, ...error };
         }
-        return { success: false, error: error.message };
-      }
-    });
-
-    ipcMain.handle("update-transcription-text", async (_event, id, text, rawText) => {
-      try {
-        this.databaseManager.updateTranscriptionText(id, text, rawText);
-        const updated = this.databaseManager.getTranscriptionById(id);
-        return { success: true, transcription: updated };
-      } catch (error) {
-        debugLogger.error(
-          "Failed to update transcription text",
-          { id, error: error.message },
-          "audio-storage"
-        );
         return { success: false, error: error.message };
       }
     });
@@ -1421,56 +1246,6 @@ class IPCHandlers {
 
     ipcMain.handle("get-app-version", async () => {
       return { version: app.getVersion() };
-    });
-
-    ipcMain.handle("acquire-recording-lock", async (_event, pipeline) => {
-      if (this._activeRecordingPipeline && this._activeRecordingPipeline !== pipeline) {
-        return { success: false, holder: this._activeRecordingPipeline };
-      }
-      this._activeRecordingPipeline = pipeline;
-      return { success: true };
-    });
-
-    ipcMain.handle("release-recording-lock", async (_event, pipeline) => {
-      if (this._activeRecordingPipeline === pipeline) {
-        this._activeRecordingPipeline = null;
-      }
-      return { success: true };
-    });
-
-    ipcMain.handle("get-md5-hash", (_event, text) => {
-      return crypto.createHash("md5").update(text.toLowerCase().trim()).digest("hex");
-    });
-
-    const NOTIFICATION_PREF_KEYS = new Set([
-      "notificationsEnabled",
-      "notifyMeetingDetection",
-      "notifyCalendarReminders",
-      "notifyUpdates",
-    ]);
-
-    ipcMain.handle("sync-notification-preferences", async (_event, prefs) => {
-      try {
-        if (!prefs || typeof prefs !== "object") {
-          return { success: false, error: "Invalid preferences" };
-        }
-        for (const [k, v] of Object.entries(prefs)) {
-          if (NOTIFICATION_PREF_KEYS.has(k)) {
-            this.windowManager.notificationPrefs[k] = !!v;
-          }
-        }
-        return { success: true };
-      } catch (error) {
-        return { success: false, error: error.message };
-      }
-    });
-
-    ipcMain.handle("whisper-vad-get-config", async () => {
-      try {
-        return { success: true, config: this._getWhisperVadSettings() };
-      } catch (error) {
-        return { success: false, error: error.message };
-      }
     });
 
     ipcMain.handle("whisper-vad-set-config", async (_event, payload) => {

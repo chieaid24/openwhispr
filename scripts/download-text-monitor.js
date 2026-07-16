@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Downloads prebuilt text monitor binary from GitHub releases.
- * Selects the correct binary for the current platform (Linux or Windows).
+ * Downloads the Windows binary used by the packaging build.
  *
  * Usage:
  *   node scripts/download-text-monitor.js [--force]
@@ -20,14 +20,6 @@ const REPO = "OpenWhispr/openwhispr";
 const BIN_DIR = path.join(__dirname, "..", "resources", "bin");
 
 const PLATFORM_CONFIG = {
-  linux: {
-    label: "linux-text-monitor",
-    tagPrefix: "linux-text-monitor-v",
-    archiveName: "linux-text-monitor-linux-x64.tar.gz",
-    binaryName: "linux-text-monitor",
-    versionEnv: "LINUX_TEXT_MONITOR_VERSION",
-    compileHint: "install libatspi2.0-dev and libglib2.0-dev",
-  },
   win32: {
     label: "windows-text-monitor",
     tagPrefix: "windows-text-monitor-v",

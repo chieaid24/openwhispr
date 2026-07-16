@@ -25,9 +25,8 @@ module.exports = [
     },
     rules: {
       ...js.configs.recommended.rules,
-      // Relaxed rules - catch syntax errors but don't be too strict
       "no-unused-vars": [
-        "warn",
+        "error",
         { varsIgnorePattern: "^_", argsIgnorePattern: "^_|^event|^err|^error" },
       ],
       "no-console": "off",

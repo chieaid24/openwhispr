@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import App from "./App.jsx";
 import { useTheme } from "./hooks/useTheme";
@@ -11,23 +11,8 @@ export default function AppRouter() {
 }
 
 function MainApp() {
-  const [isLoading, setIsLoading] = useState(true);
-
   const isControlPanel =
     window.location.pathname.includes("control") || window.location.search.includes("panel=true");
-
-  useEffect(() => {
-    if (isControlPanel) {
-      import("./components/ControlPanel.tsx").catch(() => {});
-    }
-    // Onboarding was stripped from this build — the app starts with defaults.
-    localStorage.setItem("onboardingCompleted", "true");
-    setIsLoading(false);
-  }, [isControlPanel]);
-
-  if (isLoading) {
-    return <LoadingFallback />;
-  }
 
   return isControlPanel ? (
     <Suspense fallback={<LoadingFallback />}>

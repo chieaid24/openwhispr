@@ -63,7 +63,7 @@ export default function DeveloperSection() {
           : t("developerSection.toasts.debugDisabled.description"),
         variant: "success",
       });
-    } catch (error) {
+    } catch {
       toast({
         title: t("developerSection.toasts.updateFailed.title"),
         description: t("developerSection.toasts.updateFailed.description"),
@@ -80,7 +80,7 @@ export default function DeveloperSection() {
       if (!result.success) {
         throw new Error(result.error || "Failed to open folder");
       }
-    } catch (error) {
+    } catch {
       toast({
         title: t("developerSection.toasts.openLogsFailed.title"),
         description: t("developerSection.toasts.openLogsFailed.description"),
@@ -102,7 +102,7 @@ export default function DeveloperSection() {
         duration: 2000,
       });
       setTimeout(() => setCopiedPath(false), 2000);
-    } catch (error) {
+    } catch {
       toast({
         title: t("developerSection.toasts.copyFailed.title"),
         description: t("developerSection.toasts.copyFailed.description"),
@@ -204,7 +204,6 @@ export default function DeveloperSection() {
             >
               {[
                 t("developerSection.whatGetsLogged.items.audioProcessing"),
-                t("developerSection.whatGetsLogged.items.apiRequests"),
                 t("developerSection.whatGetsLogged.items.ffmpegOperations"),
                 t("developerSection.whatGetsLogged.items.systemDiagnostics"),
                 t("developerSection.whatGetsLogged.items.transcriptionPipeline"),
@@ -230,38 +229,6 @@ export default function DeveloperSection() {
               </span>{" "}
               {t("developerSection.performanceNote.description")}
             </p>
-          </div>
-        </div>
-      )}
-
-      {/* Sharing instructions — conditional */}
-      {debugEnabled && (
-        <div>
-          <div className="mb-5">
-            <h3 className="text-[15px] font-semibold text-foreground tracking-tight">
-              {t("developerSection.sharing.title")}
-            </h3>
-          </div>
-          <div className="rounded-xl border border-border/60 dark:border-border-subtle bg-card dark:bg-surface-2">
-            <div className="px-5 py-4">
-              <div className="space-y-2">
-                {[
-                  t("developerSection.sharing.steps.0"),
-                  t("developerSection.sharing.steps.1"),
-                  t("developerSection.sharing.steps.2"),
-                ].map((step, i) => (
-                  <div key={i} className="flex items-start gap-3">
-                    <span className="shrink-0 text-xs font-mono text-muted-foreground/40 mt-0.5 w-4 text-right">
-                      {i + 1}
-                    </span>
-                    <p className="text-xs text-muted-foreground leading-relaxed">{step}</p>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground/40 mt-4 pt-3 border-t border-border/20">
-                {t("developerSection.sharing.footer")}
-              </p>
-            </div>
           </div>
         </div>
       )}

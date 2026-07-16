@@ -10,8 +10,6 @@ const { DEV_SERVER_PORT } = DevServerManager;
 const {
   MAIN_WINDOW_CONFIG,
   CONTROL_PANEL_CONFIG,
-  AGENT_OVERLAY_CONFIG,
-  NOTIFICATION_WINDOW_CONFIG,
   WINDOW_SIZES,
   WindowPositionUtil,
 } = require("./windowConfig");
@@ -20,15 +18,6 @@ class WindowManager {
   constructor() {
     this.mainWindow = null;
     this.controlPanelWindow = null;
-    this.agentWindow = null;
-    this.notificationWindow = null;
-    this._notificationTimeout = null;
-    this.notificationPrefs = {
-      notificationsEnabled: true,
-      notifyMeetingDetection: true,
-      notifyCalendarReminders: true,
-      notifyUpdates: true,
-    };
     this.tray = null;
     this.hotkeyManager = new HotkeyManager();
     this.dragManager = new DragManager();
@@ -38,10 +27,7 @@ class WindowManager {
     this.winPushState = null;
     this._cachedActivationMode = "tap";
     this._floatingIconAutoHide = false;
-    this._agentAnimationState = null;
     this._panelStartPosition = "bottom-right";
-    this._isDictatingToggle = false;
-    this._pendingMeetingNoteNavigation = null;
 
     app.on("before-quit", () => {
       this.isQuitting = true;
@@ -120,17 +106,6 @@ class WindowManager {
     }
   }
 
-  setNotificationInteractivity(interactive) {
-    if (!this.notificationWindow || this.notificationWindow.isDestroyed()) {
-      return;
-    }
-    if (interactive) {
-      this.notificationWindow.setIgnoreMouseEvents(false);
-    } else {
-      this.notificationWindow.setIgnoreMouseEvents(true, { forward: true });
-    }
-  }
-
   resizeMainWindow(sizeKey) {
     if (!this.mainWindow || this.mainWindow.isDestroyed()) {
       return { success: false, message: "Window not available" };
@@ -178,22 +153,14 @@ class WindowManager {
     return { success: true, bounds: { x: newX, y: newY, ...newSize } };
   }
 
-  async loadWindowContent(window, isControlPanel = false, isAgent = false) {
+  async loadWindowContent(window, isControlPanel = false) {
     if (process.env.NODE_ENV === "development") {
-      let appUrl = DevServerManager.getAppUrl(isControlPanel);
-      if (isAgent) {
-        appUrl = `${DevServerManager.getAppUrl(false)}?agent=true`;
-      }
       await DevServerManager.waitForDevServer();
-      await window.loadURL(appUrl);
+      await window.loadURL(DevServerManager.getAppUrl(isControlPanel));
     } else {
       const fileInfo = DevServerManager.getAppFilePath(isControlPanel);
       if (!fileInfo) {
         throw new Error("Failed to get app file path");
-      }
-
-      if (isAgent) {
-        fileInfo.query = { agent: "true" };
       }
 
       const fs = require("fs");
@@ -447,21 +414,11 @@ class WindowManager {
     if (this.mainWindow && !this.mainWindow.isDestroyed()) {
       this.showDictationPanel();
       this.mainWindow.webContents.send(channel);
-      this._isDictatingToggle = !this._isDictatingToggle;
-      this.meetingDetectionEngine?.setUserRecording(this._isDictatingToggle);
     }
   }
 
   sendToggleDictation() {
     this._sendDictationToggle("toggle-dictation");
-  }
-
-  sendToggleVoiceAgent() {
-    // The voice-agent hotkeys, unlike the dictation paths, don't capture the
-    // target PID at their call sites, so capture here or the paste can't
-    // refocus the target (#668).
-    if (this.textEditMonitor) this.textEditMonitor.captureTargetPid();
-    this._sendDictationToggle("toggle-voice-agent");
   }
 
   sendStartDictation() {
@@ -471,7 +428,6 @@ class WindowManager {
     if (this.mainWindow && !this.mainWindow.isDestroyed()) {
       this.showDictationPanel();
       this.mainWindow.webContents.send("start-dictation");
-      this.meetingDetectionEngine?.setUserRecording(true);
     }
   }
 
@@ -481,8 +437,6 @@ class WindowManager {
     }
     if (this.mainWindow && !this.mainWindow.isDestroyed()) {
       this.mainWindow.webContents.send("stop-dictation");
-      this._isDictatingToggle = false;
-      this.meetingDetectionEngine?.setUserRecording(false);
     }
   }
 
@@ -687,199 +641,6 @@ class WindowManager {
     await this.loadWindowContent(this.controlPanelWindow, true);
   }
 
-  async createAgentWindow() {
-    if (this.agentWindow && !this.agentWindow.isDestroyed()) {
-      return;
-    }
-
-    this.agentWindow = new BrowserWindow(AGENT_OVERLAY_CONFIG);
-
-    this.agentWindow.once("ready-to-show", () => {
-      WindowPositionUtil.setupAlwaysOnTop(this.agentWindow);
-    });
-
-    this.agentWindow.webContents.on("did-finish-load", () => {
-      this.agentWindow.setTitle(i18nMain.t("window.agentChatTitle"));
-    });
-
-    this.agentWindow.on("closed", () => {
-      this.agentWindow = null;
-    });
-
-    await this.loadWindowContent(this.agentWindow, false, true);
-  }
-
-  toggleAgentOverlay() {
-    if (!this.agentWindow || this.agentWindow.isDestroyed()) return;
-
-    if (this.agentWindow.isVisible()) {
-      this.agentWindow.webContents.send("agent-toggle-recording");
-    } else {
-      this.showAgentOverlay();
-    }
-  }
-
-  showAgentOverlay() {
-    if (!this.agentWindow || this.agentWindow.isDestroyed()) return;
-
-    this._clearAgentAnimation();
-
-    // Get work area to fill full screen height
-    const mainBounds =
-      this.mainWindow && !this.mainWindow.isDestroyed() ? this.mainWindow.getBounds() : null;
-    const refPoint = mainBounds || { x: 0, y: 0 };
-    const display = screen.getDisplayNearestPoint({ x: refPoint.x, y: refPoint.y });
-    const workArea = display.workArea || display.bounds;
-
-    const width = AGENT_OVERLAY_CONFIG.width;
-    const height = workArea.height;
-
-    // Center horizontally relative to main window, fill work area height
-    let x = workArea.x;
-    if (mainBounds) {
-      x = mainBounds.x + Math.round((mainBounds.width - width) / 2);
-      x = Math.max(workArea.x, Math.min(x, workArea.x + workArea.width - width));
-    }
-
-    this.agentWindow.setBounds({
-      x,
-      y: workArea.y,
-      width,
-      height,
-    });
-
-    WindowPositionUtil.setupAlwaysOnTop(this.agentWindow);
-
-    if (typeof this.agentWindow.showInactive === "function") {
-      this.agentWindow.showInactive();
-    } else {
-      this.agentWindow.show();
-    }
-  }
-
-  hideAgentOverlay() {
-    if (!this.agentWindow || this.agentWindow.isDestroyed()) return;
-
-    this._clearAgentAnimation();
-    this.agentWindow.webContents.send("agent-stop-recording");
-    this.agentWindow.hide();
-  }
-
-  resizeAgentWindow(width, height) {
-    if (!this.agentWindow || this.agentWindow.isDestroyed()) return;
-
-    const ANIMATION_DURATION_MS = 250;
-    const TICK_MS = 16;
-
-    const targetWidth = Math.max(
-      AGENT_OVERLAY_CONFIG.minWidth,
-      Math.min(width, AGENT_OVERLAY_CONFIG.maxWidth)
-    );
-    const targetHeight = Math.max(
-      AGENT_OVERLAY_CONFIG.minHeight,
-      Math.min(height, AGENT_OVERLAY_CONFIG.maxHeight)
-    );
-
-    const currentBounds = this.agentWindow.getBounds();
-
-    if (currentBounds.height === targetHeight && currentBounds.width === targetWidth) {
-      this._clearAgentAnimation();
-      return;
-    }
-
-    // If animation already running, retarget from current position
-    if (this._agentAnimationState) {
-      this._agentAnimationState.targetHeight = targetHeight;
-      this._agentAnimationState.targetWidth = targetWidth;
-      this._agentAnimationState.startHeight = currentBounds.height;
-      this._agentAnimationState.startWidth = currentBounds.width;
-      this._agentAnimationState.startTime = Date.now();
-      return;
-    }
-
-    this._agentAnimationState = {
-      startHeight: currentBounds.height,
-      startWidth: currentBounds.width,
-      targetHeight,
-      targetWidth,
-      startTime: Date.now(),
-      intervalId: null,
-    };
-
-    this._agentAnimationState.intervalId = setInterval(() => {
-      if (!this.agentWindow || this.agentWindow.isDestroyed()) {
-        this._clearAgentAnimation();
-        return;
-      }
-
-      const state = this._agentAnimationState;
-      if (!state) return;
-
-      const elapsed = Date.now() - state.startTime;
-      const rawT = Math.min(elapsed / ANIMATION_DURATION_MS, 1);
-      // Ease-out quadratic
-      const t = 1 - (1 - rawT) * (1 - rawT);
-
-      const newHeight = Math.round(
-        state.startHeight + (state.targetHeight - state.startHeight) * t
-      );
-      const newWidth = Math.round(state.startWidth + (state.targetWidth - state.startWidth) * t);
-
-      const bounds = this.agentWindow.getBounds();
-
-      // Clamp to screen work area
-      const display = screen.getDisplayNearestPoint({ x: bounds.x, y: bounds.y });
-      const workArea = display.workArea || display.bounds;
-      const clampedHeight = Math.min(newHeight, workArea.y + workArea.height - bounds.y);
-
-      this.agentWindow.setBounds({
-        x: bounds.x,
-        y: bounds.y,
-        width: newWidth,
-        height: Math.max(AGENT_OVERLAY_CONFIG.minHeight, clampedHeight),
-      });
-
-      if (rawT >= 1) {
-        this._clearAgentAnimation();
-      }
-    }, TICK_MS);
-  }
-
-  _clearAgentAnimation() {
-    if (this._agentAnimationState?.intervalId) {
-      clearInterval(this._agentAnimationState.intervalId);
-    }
-    this._agentAnimationState = null;
-  }
-
-  getAgentWindowBounds() {
-    if (!this.agentWindow || this.agentWindow.isDestroyed()) return null;
-    return this.agentWindow.getBounds();
-  }
-
-  setAgentWindowBounds(x, y, width, height) {
-    if (!this.agentWindow || this.agentWindow.isDestroyed()) return;
-
-    const bounds = {
-      x: Math.round(x),
-      y: Math.round(y),
-      width: Math.round(width),
-      height: Math.round(height),
-    };
-
-    // Enforce minimums
-    bounds.width = Math.max(AGENT_OVERLAY_CONFIG.minWidth, bounds.width);
-    bounds.height = Math.max(AGENT_OVERLAY_CONFIG.minHeight, bounds.height);
-
-    // Clamp to screen work area
-    const display = screen.getDisplayNearestPoint({ x: bounds.x, y: bounds.y });
-    const workArea = display.workArea || display.bounds;
-    bounds.width = Math.min(bounds.width, workArea.width);
-    bounds.height = Math.min(bounds.height, workArea.y + workArea.height - bounds.y);
-
-    this.agentWindow.setBounds(bounds);
-  }
-
   _repositionToCursorDisplay() {
     if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
 
@@ -1002,152 +763,6 @@ class WindowManager {
     }
   }
 
-  async showMeetingNotification(promptData) {
-    if (this.notificationWindow && !this.notificationWindow.isDestroyed()) {
-      this.notificationWindow.close();
-      this.notificationWindow = null;
-    }
-    if (this._notificationTimeout) {
-      clearTimeout(this._notificationTimeout);
-      this._notificationTimeout = null;
-    }
-
-    const display = screen.getPrimaryDisplay();
-    const position = WindowPositionUtil.getNotificationPosition(display);
-
-    this.notificationWindow = new BrowserWindow({
-      ...NOTIFICATION_WINDOW_CONFIG,
-      ...position,
-    });
-
-    if (process.platform === "darwin") {
-      this.notificationWindow.setIgnoreMouseEvents(true, { forward: true });
-    }
-
-    WindowPositionUtil.setupAlwaysOnTop(this.notificationWindow);
-
-    this._pendingNotificationData = promptData;
-
-    if (process.env.NODE_ENV === "development") {
-      await DevServerManager.waitForDevServer();
-      await this.notificationWindow.loadURL(
-        `${DevServerManager.DEV_SERVER_URL}?meeting-notification=true`
-      );
-    } else {
-      const fileInfo = DevServerManager.getAppFilePath(false);
-      await this.notificationWindow.loadFile(fileInfo.path, {
-        query: { ...fileInfo.query, "meeting-notification": "true" },
-      });
-    }
-
-    this._notificationReadyFallback = setTimeout(() => {
-      this._notificationReadyFallback = null;
-      if (this.notificationWindow && !this.notificationWindow.isDestroyed()) {
-        debugLogger.warn(
-          "Notification renderer did not signal ready, force-showing",
-          {},
-          "meeting"
-        );
-        this.notificationWindow.webContents.send("meeting-notification-data", promptData);
-        this.notificationWindow.showInactive();
-      }
-    }, 3000);
-
-    this._notificationTimeout = setTimeout(() => {
-      if (this.meetingDetectionEngine) {
-        this.meetingDetectionEngine.handleNotificationTimeout();
-      }
-      this.dismissMeetingNotification();
-    }, 30000);
-
-    this.notificationWindow.on("closed", () => {
-      this.notificationWindow = null;
-      if (this._notificationTimeout) {
-        clearTimeout(this._notificationTimeout);
-        this._notificationTimeout = null;
-      }
-    });
-  }
-
-  showNotificationWindow() {
-    if (this._notificationReadyFallback) {
-      clearTimeout(this._notificationReadyFallback);
-      this._notificationReadyFallback = null;
-    }
-    if (this.notificationWindow && !this.notificationWindow.isDestroyed()) {
-      this.notificationWindow.showInactive();
-    }
-  }
-
-  dismissMeetingNotification() {
-    this._pendingNotificationData = null;
-    if (this._notificationReadyFallback) {
-      clearTimeout(this._notificationReadyFallback);
-      this._notificationReadyFallback = null;
-    }
-    if (this._notificationTimeout) {
-      clearTimeout(this._notificationTimeout);
-      this._notificationTimeout = null;
-    }
-    if (this.notificationWindow && !this.notificationWindow.isDestroyed()) {
-      this.notificationWindow.close();
-    }
-    this.notificationWindow = null;
-  }
-
-  sendToControlPanel(channel, data) {
-    const win = this.controlPanelWindow;
-    if (!win || win.isDestroyed()) return;
-    if (win.webContents.isLoading()) {
-      win.webContents.once("did-finish-load", () => {
-        if (!win.isDestroyed()) win.webContents.send(channel, data);
-      });
-    } else {
-      win.webContents.send(channel, data);
-    }
-  }
-
-  async queueMeetingNoteNavigation(payload) {
-    this._pendingMeetingNoteNavigation = payload;
-    await this.createControlPanelWindow();
-    this.sendToControlPanel("meeting-note-navigation-pending");
-  }
-
-  consumePendingMeetingNoteNavigation() {
-    const payload = this._pendingMeetingNoteNavigation;
-    this._pendingMeetingNoteNavigation = null;
-    return payload;
-  }
-
-  snapControlPanelToMeetingMode() {
-    const win = this.controlPanelWindow;
-    if (!win || win.isDestroyed()) return;
-    this._preMeetingBounds = win.getBounds();
-    const display = screen.getPrimaryDisplay();
-    const workArea = display.workArea;
-    const width = Math.round(workArea.width / 3);
-    win.setBounds({
-      x: workArea.x + workArea.width - width,
-      y: workArea.y,
-      width,
-      height: workArea.height,
-    });
-    win.focus();
-  }
-
-  restoreControlPanelFromMeetingMode() {
-    const win = this.controlPanelWindow;
-    if (!win || win.isDestroyed()) return;
-    if (this._preMeetingBounds) {
-      win.setBounds(this._preMeetingBounds);
-      this._preMeetingBounds = null;
-    } else {
-      const { width, height } = CONTROL_PANEL_CONFIG;
-      win.setSize(width, height);
-      win.center();
-    }
-  }
-
   refreshLocalizedUi() {
     MenuManager.setupMainMenu(() => this.openSettings());
 
@@ -1158,10 +773,6 @@ class WindowManager {
 
     if (this.mainWindow && !this.mainWindow.isDestroyed()) {
       this.mainWindow.setTitle(i18nMain.t("window.voiceRecorderTitle"));
-    }
-
-    if (this.agentWindow && !this.agentWindow.isDestroyed()) {
-      this.agentWindow.setTitle(i18nMain.t("window.agentChatTitle"));
     }
   }
 

@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 
 test("fails open when no windows were recorded", async () => {
   const { createLocalSpeechGateState, getLocalSpeechGateDecision } =
-    await import("../../src/helpers/localSpeechGate.js");
+    await import("../../src/helpers/localSpeechGate.mjs");
 
   assert.deepEqual(getLocalSpeechGateDecision(createLocalSpeechGateState()), {
     skip: false,
@@ -14,7 +14,7 @@ test("fails open when no windows were recorded", async () => {
 
 test("treats near silence as skippable", async () => {
   const { createLocalSpeechGateState, recordLocalSpeechWindow, getLocalSpeechGateDecision } =
-    await import("../../src/helpers/localSpeechGate.js");
+    await import("../../src/helpers/localSpeechGate.mjs");
 
   const state = createLocalSpeechGateState();
   recordLocalSpeechWindow(state, 0.0012, 0.01);
@@ -34,7 +34,7 @@ test("treats near silence as skippable", async () => {
 
 test("rejects isolated noise bursts without sustained speech", async () => {
   const { createLocalSpeechGateState, recordLocalSpeechWindow, getLocalSpeechGateDecision } =
-    await import("../../src/helpers/localSpeechGate.js");
+    await import("../../src/helpers/localSpeechGate.mjs");
 
   const state = createLocalSpeechGateState();
   // All windows have energy above silence but below speech thresholds
@@ -55,7 +55,7 @@ test("rejects isolated noise bursts without sustained speech", async () => {
 
 test("allows sustained speech-like energy through", async () => {
   const { createLocalSpeechGateState, recordLocalSpeechWindow, getLocalSpeechGateDecision } =
-    await import("../../src/helpers/localSpeechGate.js");
+    await import("../../src/helpers/localSpeechGate.mjs");
 
   const state = createLocalSpeechGateState();
   recordLocalSpeechWindow(state, 0.003, 0.025);

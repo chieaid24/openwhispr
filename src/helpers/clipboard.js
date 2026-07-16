@@ -3,7 +3,6 @@ const { spawn, spawnSync } = require("child_process");
 const { killProcess } = require("../utils/process");
 const path = require("path");
 const fs = require("fs");
-const os = require("os");
 const debugLogger = require("./debugLogger");
 
 const CACHE_TTL_MS = 30000;
@@ -282,7 +281,6 @@ class ClipboardManager {
     const startTime = Date.now();
     const platform = process.platform;
     let method = "unknown";
-    const webContents = options.webContents;
     const allowClipboardFallback = options.allowClipboardFallback === true;
 
     try {

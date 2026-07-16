@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const load = () => import("../../src/helpers/discardedRecording.js");
+const load = () => import("../../src/helpers/discardedRecording.mjs");
 
 const base = {
   saveDiscardedTranscriptions: true,

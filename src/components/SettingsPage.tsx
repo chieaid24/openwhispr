@@ -1,40 +1,9 @@
-import React, { useState, useCallback, useEffect, useRef } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
-import {
-  RefreshCw,
-  Download,
-  Mic,
-  Shield,
-  FolderOpen,
-  LogOut,
-  UserCircle,
-  Sun,
-  Moon,
-  Monitor,
-  Cloud,
-  Key,
-  Cpu,
-  Network,
-  Sparkles,
-  AlertTriangle,
-  Loader2,
-  Check,
-  Mail,
-  CircleCheck,
-  CircleX,
-  RotateCw,
-  BookOpen,
-  Copy,
-  Trash2,
-  Info,
-  MessageSquare,
-  FileAudio,
-  Wand2,
-  Upload,
-} from "lucide-react";
+import { Mic, Shield, FolderOpen, Sun, Moon, Monitor, Info } from "lucide-react";
 import MicPermissionWarning from "./ui/MicPermissionWarning";
 import MicrophoneSettings from "./ui/MicrophoneSettings";
 import PermissionCard from "./ui/PermissionCard";
@@ -56,13 +25,11 @@ import { useWhisper } from "../hooks/useWhisper";
 import { usePermissions } from "../hooks/usePermissions";
 import { useClipboard } from "../hooks/useClipboard";
 
-import { ProviderTabs } from "./ui/ProviderTabs";
 import { HotkeyListInput } from "./ui/HotkeyListInput";
 import { useHotkeyRegistration } from "../hooks/useHotkeyRegistration";
 import { useHotkeyModeInfo } from "../hooks/useHotkeyModeInfo";
-import { useLocalStorage } from "../hooks/useLocalStorage";
 import { validateHotkeyForSlot } from "../utils/hotkeyValidation";
-import { getPlatform, getCachedPlatform } from "../utils/platform";
+import { getCachedPlatform } from "../utils/platform";
 import { formatHotkeyLabel } from "../utils/hotkeys";
 import { ActivationModeSelector } from "./ui/ActivationModeSelector";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -73,26 +40,18 @@ import { Skeleton } from "./ui/skeleton";
 import { Progress } from "./ui/progress";
 import { useToast } from "./ui/useToast";
 import { useTheme } from "../hooks/useTheme";
-import type { GpuDevice, InferenceMode } from "../types/electron";
+import type { GpuDevice } from "../types/electron";
 import logger from "../utils/logger";
-import { SettingsRow, InferenceModeSelector } from "./ui/SettingsSection";
-import type { InferenceModeOption } from "./ui/SettingsSection";
+import { SettingsRow } from "./ui/SettingsSection";
 import { useSettingsLayout } from "./ui/useSettingsLayout";
-import { cn } from "./lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { formatBytes } from "../utils/formatBytes";
-import { useSettingsStore } from "../stores/settingsStore";
 
 export type SettingsSectionType = "general" | "hotkeys" | "speechToText" | "privacyData" | "system";
 
 interface SettingsPageProps {
   activeSection?: SettingsSectionType;
-  onNavigateToSection?: (section: SettingsSectionType) => void;
-  /** When a legacy section ID was used (e.g. `meetings`), land on the matching sub-tab. */
-  initialSubTab?: string;
 }
-
-const noop = () => {};
 
 function SettingsPanel({
   children,
@@ -202,7 +161,7 @@ function SpeechToTextTabs({ renderDictation }: { renderDictation: () => React.Re
   );
 }
 
-function GpuDeviceSelector({ purpose }: { purpose: "transcription" | "intelligence" }) {
+function GpuDeviceSelector({ purpose }: { purpose: "transcription" }) {
   const { t } = useTranslation();
   const [gpus, setGpus] = useState<GpuDevice[]>([]);
   const [selectedUuid, setSelectedUuid] = useState("");
@@ -266,12 +225,7 @@ function GpuDeviceSelector({ purpose }: { purpose: "transcription" | "intelligen
   );
 }
 
-export default function SettingsPage({
-  activeSection = "general",
-  onNavigateToSection,
-  initialSubTab,
-}: SettingsPageProps) {
-  const { isCompact } = useSettingsLayout();
+export default function SettingsPage({ activeSection = "general" }: SettingsPageProps) {
   const {
     confirmDialog,
     alertDialog,
@@ -282,7 +236,6 @@ export default function SettingsPage({
   } = useDialogs();
 
   const {
-    useLocalWhisper,
     whisperModel,
     preferredLanguage,
     dictationKey,
@@ -297,8 +250,6 @@ export default function SettingsPage({
     autoLearnCorrections,
     setAutoLearnCorrections,
     updateTranscriptionSettings,
-    notificationsEnabled,
-    setNotificationsEnabled,
     audioCuesEnabled,
     setAudioCuesEnabled,
     autoPasteEnabled,
@@ -317,8 +268,6 @@ export default function SettingsPage({
     setDataRetentionEnabled,
     saveDiscardedTranscriptions,
     setSaveDiscardedTranscriptions,
-    customDictionary,
-    setCustomDictionary,
     dictationSileroEnabled,
     setDictationSileroEnabled,
     whisperVadThreshold,
@@ -335,7 +284,7 @@ export default function SettingsPage({
     setWhisperVadSamplesOverlap,
   } = useSettings();
 
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { toast } = useToast();
 
   const [currentVersion, setCurrentVersion] = useState<string>("");
@@ -363,7 +312,7 @@ export default function SettingsPage({
       .catch(() => {});
   }, [activeSection]);
 
-  // Lazy keep-alive: mount AI sections only after the user has visited them once,
+  // Mount transcription settings only after the user has visited them once,
   // then keep them mounted so model-download progress and IPC listeners survive
   // section switches. The setState-during-render pattern flips the flag in the
   // same commit as the section change, so there's no blank frame on first visit.
@@ -397,8 +346,8 @@ export default function SettingsPage({
   });
 
   const validateDictationHotkey = useCallback(
-    (hotkey: string) => validateHotkeyForSlot(hotkey, {}, t),
-    [t]
+    (hotkey: string) => validateHotkeyForSlot(hotkey),
+    []
   );
 
   const { isUsingNativeShortcut, supportsPushToTalk } = useHotkeyModeInfo("settings");
@@ -423,10 +372,6 @@ export default function SettingsPage({
     };
     loadAutoStart();
   }, [platform]);
-
-  useEffect(() => {
-    window.electronAPI?.syncNotificationPreferences?.({ notificationsEnabled });
-  }, [notificationsEnabled]);
 
   const handleAutoStartChange = async (enabled: boolean) => {
     if (window.electronAPI?.setAutoStartEnabled) {
@@ -720,27 +665,6 @@ export default function SettingsPage({
                     description={t("settingsPage.general.soundEffects.dictationSoundsDescription")}
                   >
                     <Toggle checked={audioCuesEnabled} onChange={setAudioCuesEnabled} />
-                  </SettingsRow>
-                </SettingsPanelRow>
-              </SettingsPanel>
-            </div>
-
-            {/* Notifications */}
-            <div>
-              <SectionHeader
-                title={t("settingsPage.general.notifications.title")}
-                description={t("settingsPage.general.notifications.description")}
-              />
-              <SettingsPanel>
-                <SettingsPanelRow>
-                  <SettingsRow
-                    label={t("settingsPage.general.notifications.disableAll")}
-                    description={t("settingsPage.general.notifications.disableAllDescription")}
-                  >
-                    <Toggle
-                      checked={!notificationsEnabled}
-                      onChange={(v) => setNotificationsEnabled(!v)}
-                    />
                   </SettingsRow>
                 </SettingsPanelRow>
               </SettingsPanel>
@@ -1147,12 +1071,12 @@ export default function SettingsPage({
           <div className="space-y-6">
             {/* Version */}
             <div>
-              <SectionHeader title={t("settingsPage.general.updates.title")} />
+              <SectionHeader title={t("settingsPage.general.version.title")} />
               <SettingsPanel>
                 <SettingsPanelRow>
-                  <SettingsRow label={t("settingsPage.general.updates.currentVersion")}>
+                  <SettingsRow label={t("settingsPage.general.version.currentVersion")}>
                     <span className="text-xs tabular-nums text-muted-foreground font-mono">
-                      {currentVersion || t("settingsPage.general.updates.versionPlaceholder")}
+                      {currentVersion || t("settingsPage.general.version.versionPlaceholder")}
                     </span>
                   </SettingsRow>
                 </SettingsPanelRow>

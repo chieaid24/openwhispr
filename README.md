@@ -5,12 +5,12 @@
 <h1 align="center">OpenWhispr</h1>
 
 <p align="center">
-  Local voice dictation for macOS and Windows.
+  Local voice dictation for macOS and Windows, with WSL development support.
 </p>
 
 This private OpenWhispr fork records speech, transcribes it on your computer with whisper.cpp, and pastes the result into the active application. The microphone is captured directly at the 16 kHz mono format whisper.cpp expects, so each dictation goes from hotkey release to pasted text without an audio conversion step.
 
-The fork does not include cloud transcription, accounts, sync, notes, meetings, AI agents, LLM transcript cleanup, telemetry, automatic updates, or Linux builds. The UI is English only. After you download a Whisper model and the optional CUDA binary, dictation does not require a network connection.
+The fork does not include cloud transcription, accounts, sync, notes, meetings, AI agents, LLM transcript cleanup, telemetry, automatic updates, Nix, or Linux builds. WSL remains available for development and CUDA testing. The UI is English only. After you download a Whisper model and the optional CUDA binary, dictation does not require a network connection.
 
 ## Install
 
@@ -79,23 +79,17 @@ macOS Apple Silicon:
 
 ```bash
 npm ci
-npm run build:mac:arm64
+npm run build:mac -- --arm64
 ```
 
 macOS Intel:
 
 ```bash
 npm ci
-npm run build:mac:x64
+npm run build:mac -- --x64
 ```
 
 Install Xcode Command Line Tools so the build can compile the Swift helpers. Full Xcode is optional and adds the macOS 26 layered icon; the build falls back to `icon.icns` without it.
-
-Run an unpacked package check for the current platform with:
-
-```bash
-npm run pack
-```
 
 ## Verify changes
 
@@ -112,7 +106,7 @@ npm run build:renderer
 The release workflow builds Windows x64 and macOS x64 and arm64 artifacts. It validates that the Git tag matches `package.json`, runs the checks, builds each platform without publishing, and uploads the complete artifact set to one draft release with SHA-256 checksums.
 
 ```bash
-VERSION=1.7.6
+VERSION=1.8.0
 npm version "$VERSION" --no-git-tag-version
 git add package.json package-lock.json
 git commit -m "chore(release): $VERSION"
@@ -131,7 +125,7 @@ Publish the draft GitHub Release after every platform job passes. To rerun an ex
 - whisper.cpp (`whisper-server`) for local Whisper inference
 - FFmpeg, kept only to convert previously stored audio on retry
 
-See [CLAUDE.md](CLAUDE.md) for the maintained feature scope, module map, model storage, and platform notes.
+See [AGENTS.md](AGENTS.md) for the maintained feature scope, module map, and platform notes.
 
 ## Origin and license
 

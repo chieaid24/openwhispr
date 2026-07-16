@@ -21,17 +21,9 @@ function sanitizeWhisperVadConfig(input = {}) {
   return out;
 }
 
-function resolveContextSileroEnabled(settings = {}, context = "dictation") {
-  if (context === "dictation") return settings.dictationSileroEnabled !== false;
-  if (context === "noteRecording") return settings.noteRecordingSileroEnabled !== false;
-  if (context === "meeting") return settings.meetingSileroEnabled !== false;
-  return true;
-}
-
 module.exports = {
   DEFAULT_WHISPER_VAD_CONFIG,
   VAD_LIMITS,
   clampVadField,
   sanitizeWhisperVadConfig,
-  resolveContextSileroEnabled,
 };

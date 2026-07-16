@@ -437,14 +437,6 @@ function extractZipWindows(zipPath, destDir) {
 }
 
 function extractArchive(archivePath, destDir) {
-  if (archivePath.endsWith(".tar.gz") || archivePath.endsWith(".tgz")) {
-    return new Promise((resolve, reject) => {
-      execFile("tar", ["-xzf", archivePath, "-C", destDir], (err) => {
-        err ? reject(new Error(`Extraction failed: ${err.message}`)) : resolve();
-      });
-    });
-  }
-
   if (process.platform === "win32") {
     return extractZipWindows(archivePath, destDir);
   }

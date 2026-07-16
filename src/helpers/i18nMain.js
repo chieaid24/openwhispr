@@ -40,5 +40,4 @@ module.exports = {
   i18nMain,
   changeLanguage,
   normalizeUiLanguage,
-  SUPPORTED_UI_LANGUAGES,
 };

@@ -5,7 +5,6 @@ import logger from "../utils/logger";
 import { playStartCue, playStopCue } from "../utils/dictationCues";
 import { getSettings } from "../stores/settingsStore";
 import { expandSnippets } from "../utils/snippets";
-import { getRecordingErrorTitle, getRecordingErrorDescription } from "../utils/recordingErrors";
 import { isAccessibilitySkipped } from "../utils/permissions";
 
 export const useAudioRecording = (toast, options = {}) => {
@@ -75,11 +74,9 @@ export const useAudioRecording = (toast, options = {}) => {
         setIsProcessing(isProcessing);
       },
       onError: (error) => {
-        const title = getRecordingErrorTitle(error, t);
-        const description = getRecordingErrorDescription(error, t);
         toast({
-          title,
-          description,
+          title: error.title,
+          description: error.description,
           variant: "destructive",
         });
       },
@@ -121,9 +118,7 @@ export const useAudioRecording = (toast, options = {}) => {
             await navigator.clipboard.writeText(result.text);
           }
 
-          audioManagerRef.current.saveTranscription(result.text, result.rawText ?? result.text, {
-            clientTranscriptionId: result.clientTranscriptionId,
-          });
+          audioManagerRef.current.saveTranscription(result.text, result.rawText ?? result.text);
         }
       },
     });

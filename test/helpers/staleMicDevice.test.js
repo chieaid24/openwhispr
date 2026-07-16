@@ -1,14 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const load = () => import("../../src/helpers/staleMicDevice.js");
+const load = () => import("../../src/helpers/staleMicDevice.mjs");
 
 test("treats an OverconstrainedError on deviceId as a stale device", async () => {
   const { isStaleDeviceError } = await load();
-  assert.equal(
-    isStaleDeviceError({ name: "OverconstrainedError", constraint: "deviceId" }),
-    true
-  );
+  assert.equal(isStaleDeviceError({ name: "OverconstrainedError", constraint: "deviceId" }), true);
 });
 
 test("treats an OverconstrainedError with an empty constraint as a stale device", async () => {

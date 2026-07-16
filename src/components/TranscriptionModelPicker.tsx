@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "./ui/button";
 import { Download, Trash2, X, Zap, Check } from "lucide-react";
-import { ProviderIcon } from "./ui/ProviderIcon";
+import openaiIcon from "../assets/icons/providers/openai.svg";
 import { DownloadProgressBar } from "./ui/DownloadProgressBar";
 import { ConfirmDialog } from "./ui/dialog";
 import { useDialogs } from "../hooks/useDialogs";
@@ -87,7 +87,7 @@ function LocalModelCard({
         </div>
 
         <div className="flex-1 min-w-0 flex items-center gap-1.5">
-          <ProviderIcon provider="whisper" className="w-3.5 h-3.5 shrink-0" />
+          <img src={openaiIcon} alt="Whisper" className="w-3.5 h-3.5 shrink-0 icon-monochrome" />
           <span className="font-semibold text-sm text-foreground truncate tracking-tight">
             {name}
           </span>
@@ -341,7 +341,6 @@ export default function TranscriptionModelPicker({
           const modelId = model.model;
           const info = WHISPER_MODEL_INFO[modelId] ?? {
             name: modelId,
-            description: t("transcription.fallback.whisperModelDescription"),
             size: t("common.unknown"),
             recommended: false,
           };

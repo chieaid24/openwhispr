@@ -6,16 +6,6 @@ import SettingsPage, { SettingsSectionType } from "./SettingsPage";
 
 export type { SettingsSectionType };
 
-// Legacy deep-link section names map onto the surviving sections.
-const SECTION_ALIASES: Record<string, SettingsSectionType> = {
-  transcription: "speechToText",
-  aiModels: "speechToText",
-  softwareUpdates: "system",
-  privacy: "privacyData",
-  permissions: "privacyData",
-  developer: "system",
-};
-
 interface SettingsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -45,7 +35,7 @@ export default function SettingsModal({ open, onOpenChange, initialSection }: Se
         label: t("settingsModal.sections.speechToText.label"),
         icon: Mic,
         description: t("settingsModal.sections.speechToText.description"),
-        group: t("settingsModal.groups.aiModels"),
+        group: t("settingsModal.groups.transcription"),
       },
       {
         id: "privacyData",
@@ -75,7 +65,7 @@ export default function SettingsModal({ open, onOpenChange, initialSection }: Se
 
   const resolveSection = (section: string | undefined): SettingsSectionType => {
     if (!section) return "general";
-    const resolved = (SECTION_ALIASES[section] ?? section) as SettingsSectionType;
+    const resolved = section as SettingsSectionType;
     return VALID_SECTIONS.includes(resolved) ? resolved : "general";
   };
 
@@ -104,7 +94,7 @@ export default function SettingsModal({ open, onOpenChange, initialSection }: Se
       activeSection={activeSection}
       onSectionChange={handleSectionChange}
     >
-      <SettingsPage activeSection={activeSection} onNavigateToSection={handleSectionChange} />
+      <SettingsPage activeSection={activeSection} />
     </SidebarModal>
   );
 }

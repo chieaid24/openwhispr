@@ -27,7 +27,7 @@ function freshRequire() {
   return require("../../src/helpers/downloadUtils.js");
 }
 
-test("extractArchive extracts a zip file on Linux", async () => {
+test("extractArchive extracts a zip file on a WSL development host", async () => {
   const tmp = makeTmpDir();
   try {
     const zipPath = writeZip(tmp, "test.zip", Buffer.from(ZIP_FIXTURE_B64, "base64"));

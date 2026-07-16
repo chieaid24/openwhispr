@@ -1,16 +1,13 @@
 const {
   app,
-  desktopCapturer,
   globalShortcut,
   BrowserWindow,
   dialog,
   ipcMain,
-  session,
-  systemPreferences,
 } = require("electron");
 const path = require("path");
 const tls = require("tls");
-require("dotenv").config({ path: path.join(__dirname, ".env") });
+require("dotenv").config({ path: path.join(__dirname, ".env"), quiet: true });
 
 // Extend Node's TLS trust with the OS store so ws and https.get see corporate
 // CAs that Chromium already trusts.
@@ -71,11 +68,12 @@ function configureChannelUserDataPath() {
 
 configureChannelUserDataPath();
 
-// Load userData .env (contains DICTATION_KEY, API keys, etc.) early — before
+// Load userData settings before hotkey registration, which needs DICTATION_KEY
 // hotkey registration, which needs DICTATION_KEY before the renderer loads.
 require("dotenv").config({
   path: path.join(app.getPath("userData"), ".env"),
   override: false,
+  quiet: true,
 });
 
 // Group all windows under single taskbar entry on Windows
@@ -126,7 +124,6 @@ const WindowsKeyManager = require("./src/helpers/windowsKeyManager");
 const TextEditMonitor = require("./src/helpers/textEditMonitor");
 const WhisperCudaManager = require("./src/helpers/whisperCudaManager");
 const { i18nMain, changeLanguage } = require("./src/helpers/i18nMain");
-const { ensureYdotool } = require("./src/helpers/ensureYdotool");
 const sidecarRegistry = require("./src/helpers/sidecarRegistry");
 const { reapStaleSidecars } = require("./src/helpers/sidecarReaper");
 
@@ -215,13 +212,6 @@ function registerSidecars() {
 
 // Phase 2: Non-critical setup after windows are visible
 function initializeDeferredManagers() {
-  ensureYdotool().catch((err) => {
-    require("./src/helpers/debugLogger").warn(
-      "ydotool setup error",
-      { error: err?.message },
-      "clipboard"
-    );
-  });
   clipboardManager.preWarmAccessibility();
   trayManager = new TrayManager();
   globeKeyManager = new GlobeKeyManager();
@@ -326,7 +316,6 @@ async function startApp() {
 
   // Non-blocking server pre-warming
   const whisperSettings = {
-    localTranscriptionProvider: process.env.LOCAL_TRANSCRIPTION_PROVIDER || "",
     whisperModel: process.env.LOCAL_WHISPER_MODEL,
     useCuda: process.env.WHISPER_CUDA_ENABLED === "true" && whisperCudaManager?.isDownloaded(),
   };
@@ -578,30 +567,6 @@ async function startApp() {
       }
     });
 
-    // After starting globe-listener, check if accessibility is granted.
-    // If not, notify the control panel so it can prompt the user.
-    const checkAndNotifyAccessibility = () => {
-      if (!systemPreferences.isTrustedAccessibilityClient(false)) {
-        debugLogger.info("[Accessibility] macOS accessibility not trusted — notifying renderers");
-        if (isLiveWindow(windowManager.controlPanelWindow)) {
-          windowManager.controlPanelWindow.webContents.send("accessibility-missing");
-        }
-      }
-    };
-
-    // Check shortly after startup (give windows time to load)
-    setTimeout(checkAndNotifyAccessibility, 3000);
-
-    // Allow renderer to request an accessibility check (e.g. on sign-in).
-    // Also sends accessibility-missing events if untrusted.
-    ipcMain.handle("check-accessibility-trusted", () => {
-      const trusted = systemPreferences.isTrustedAccessibilityClient(false);
-      if (!trusted) {
-        checkAndNotifyAccessibility();
-      }
-      return trusted;
-    });
-
     // Reset native key state when hotkey changes
     ipcMain.on("hotkey-changed", (_event, _newHotkey) => {
       globeKeyDownTime = 0;
@@ -693,13 +658,6 @@ async function startApp() {
   }
 }
 
-// Listen for usage limit reached from dictation overlay, forward to control panel
-ipcMain.on("limit-reached", (_event, data) => {
-  if (isLiveWindow(windowManager?.controlPanelWindow)) {
-    windowManager.controlPanelWindow.webContents.send("limit-reached", data);
-  }
-});
-
 // App event handlers
 if (gotSingleInstanceLock) {
   app.on("second-instance", async () => {
@@ -729,32 +687,7 @@ if (gotSingleInstanceLock) {
 
   });
 
-  app
-    .whenReady()
-    .then(() => {
-      return Promise.resolve();
-    })
-    .then(() => {
-      if (process.platform === "win32") {
-        session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => {
-          // Only the loopback audio track is used; the video source is
-          // discarded by the renderer, so skip thumbnail generation.
-          desktopCapturer
-            .getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } })
-            .then((sources) => {
-              if (sources.length > 0) {
-                callback({ video: sources[0], audio: "loopback" });
-              } else {
-                callback(null);
-              }
-            })
-            .catch((error) => {
-              console.error("Display media request failed:", error);
-              callback(null);
-            });
-        });
-      }
-
+  app.whenReady().then(() => {
       startApp().catch((error) => {
         console.error("Failed to start app:", error);
         dialog.showErrorBox(
@@ -763,7 +696,7 @@ if (gotSingleInstanceLock) {
         );
         app.exit(1);
       });
-    });
+  });
 
   app.on("window-all-closed", () => {
     // Don't quit on macOS when all windows are closed

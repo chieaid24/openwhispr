@@ -94,14 +94,10 @@ class WhisperManager {
 
       await cleanupStaleDownloads(this.getModelsDir());
 
-      // Pre-warm whisper-server if local mode enabled (eliminates 2-5s cold-start delay)
-      const { localTranscriptionProvider, whisperModel, useCuda } = settings;
+      // Pre-warm whisper-server to eliminate the cold-start delay.
+      const { whisperModel, useCuda } = settings;
 
-      if (
-        localTranscriptionProvider === "whisper" &&
-        whisperModel &&
-        this.serverManager.isAvailable()
-      ) {
+      if (whisperModel && this.serverManager.isAvailable()) {
         const modelPath = this.getModelPath(whisperModel);
 
         if (fs.existsSync(modelPath)) {
@@ -136,12 +132,7 @@ class WhisperManager {
         }
       } else {
         debugLogger.debug("Skipping server pre-warm", {
-          reason:
-            localTranscriptionProvider !== "whisper"
-              ? "provider not whisper"
-              : !whisperModel
-                ? "no model selected"
-                : "server binary not available",
+          reason: !whisperModel ? "no model selected" : "server binary not available",
         });
       }
     } catch (error) {

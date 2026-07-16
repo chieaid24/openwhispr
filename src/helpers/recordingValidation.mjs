@@ -1,4 +1,4 @@
-import { isEmptyRecording } from "./recordingGuard.js";
+import { isEmptyRecording } from "./recordingGuard.mjs";
 
 // Decide whether a finished MediaRecorder session carries real audio before we
 // hand it to the transcription backend. A fast tap can flush only the container

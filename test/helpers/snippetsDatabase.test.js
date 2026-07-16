@@ -4,219 +4,117 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const Module = require("node:module");
+const Sqlite = require("better-sqlite3");
 
-let userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-snippets-db-"));
+let userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-db-"));
 const originalLoad = Module._load;
 
 Module._load = function patchedLoad(request, parent, isMain) {
-  if (request === "electron") {
-    return {
-      app: {
-        getPath: () => userDataDir,
-        getAppPath: () => process.cwd(),
-        isReady: () => false,
-      },
-    };
-  }
+  if (request === "electron") return { app: { getPath: () => userDataDir } };
   return originalLoad.call(this, request, parent, isMain);
 };
 
 process.env.NODE_ENV = "test";
-
 const DatabaseManager = require("../../src/helpers/database.js");
 
-function isNativeBindingUnavailable(error) {
-  const message = String(error?.message || error);
-  return (
-    message.includes("NODE_MODULE_VERSION") || message.includes("Could not locate the bindings file")
-  );
-}
-
 function createDb(t) {
-  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-snippets-db-"));
-  try {
-    const BetterSqlite = require("better-sqlite3");
-    const probe = new BetterSqlite(path.join(userDataDir, "probe.db"));
-    probe.close();
-    fs.rmSync(path.join(userDataDir, "probe.db"), { force: true });
-  } catch (error) {
-    if (isNativeBindingUnavailable(error)) {
-      t.skip("better-sqlite3 native binding is not available for this Node runtime");
-      return null;
-    }
-    throw error;
-  }
-
-  try {
-    return new DatabaseManager();
-  } catch (error) {
-    if (isNativeBindingUnavailable(error)) {
-      t.skip("better-sqlite3 native binding is not available for this Node runtime");
-      return null;
-    }
-    throw error;
-  }
+  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-db-"));
+  const db = new DatabaseManager();
+  t.after(() => {
+    db.db.close();
+    fs.rmSync(userDataDir, { force: true, recursive: true });
+  });
+  return db;
 }
 
-test("snippets diff trims, dedupes, updates, and preserves synced no-ops", (t) => {
+test("fresh databases contain only local application tables", (t) => {
   const db = createDb(t);
-  if (!db) return;
+  const tables = db.db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+    .all()
+    .map(({ name }) => name)
+    .sort();
+
+  assert.deepEqual(tables, ["custom_dictionary", "snippets", "transcriptions"]);
+});
+
+test("dictionary values are trimmed, deduplicated, and replaced", (t) => {
+  const db = createDb(t);
+  db.setDictionary(["  OpenWhispr ", "openwhispr", "Whisper", ""]);
+  assert.deepEqual(db.getDictionary(), ["OpenWhispr", "Whisper"]);
+
+  db.setDictionary(["Local only"]);
+  assert.deepEqual(db.getDictionary(), ["Local only"]);
+});
+
+test("snippets are trimmed, deduplicated, updated, and removed", (t) => {
+  const db = createDb(t);
   db.setSnippets([
     { trigger: "  signoff  ", replacement: "  Regards  " },
     { trigger: "SIGNOFF", replacement: "Ignored duplicate" },
   ]);
-
   assert.deepEqual(db.getSnippets(), [{ trigger: "signoff", replacement: "Regards" }]);
-  const [created] = db.getPendingSnippets();
-  assert.ok(created.client_snippet_id);
-
-  db.markSnippetSynced(created.id, "cloud-1", "2026-07-01T10:00:00.000Z");
-  db.setSnippets([{ trigger: "signoff", replacement: "Regards" }]);
-  assert.equal(db.getPendingSnippets().length, 0);
 
   db.setSnippets([{ trigger: "signoff", replacement: "Best regards" }]);
-  const [updated] = db.getPendingSnippets();
-  assert.equal(updated.id, created.id);
-  assert.equal(updated.replacement, "Best regards");
-});
-
-test("snippet removals hard-delete unsynced rows and tombstone synced rows", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-
-  db.setSnippets([{ trigger: "temp", replacement: "Temporary" }]);
-  db.setSnippets([]);
-  assert.equal(db.db.prepare("SELECT COUNT(*) AS count FROM snippets").get().count, 0);
-
-  db.setSnippets([{ trigger: "synced", replacement: "Synced" }]);
-  const [created] = db.getPendingSnippets();
-  db.markSnippetSynced(created.id, "cloud-2", "2026-07-01T10:00:00.000Z");
+  assert.deepEqual(db.getSnippets(), [{ trigger: "signoff", replacement: "Best regards" }]);
 
   db.setSnippets([]);
   assert.deepEqual(db.getSnippets(), []);
-  const [deleted] = db.getPendingSnippetDeletes();
-  assert.equal(deleted.id, created.id);
-  assert.equal(deleted.cloud_id, "cloud-2");
 });
 
-test("cloud snippets upsert by client id, cloud id, then trigger", (t) => {
-  const db = createDb(t);
-  if (!db) return;
+test("legacy local rows survive schema cleanup while tombstones are removed", (t) => {
+  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "openwhispr-db-"));
+  const legacy = new Sqlite(path.join(userDataDir, "transcriptions.db"));
+  legacy.exec(`
+    CREATE TABLE transcriptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      text TEXT NOT NULL,
+      timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      deleted_at TEXT
+    );
+    INSERT INTO transcriptions (text) VALUES ('kept transcript');
+    INSERT INTO transcriptions (text, deleted_at) VALUES ('deleted transcript', datetime('now'));
 
-  const first = db.upsertSnippetFromCloud({
-    id: "cloud-1",
-    client_snippet_id: "client-1",
-    trigger: "intro",
-    replacement: "Hello there",
-    created_at: "2026-07-01T10:00:00.000Z",
-    updated_at: "2026-07-01T10:00:00.000Z",
-  });
-  assert.equal(first.trigger, "intro");
-  assert.equal(first.sync_status, "synced");
+    CREATE TABLE custom_dictionary (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      word TEXT NOT NULL UNIQUE,
+      source TEXT NOT NULL DEFAULT 'manual',
+      deleted_at TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT INTO custom_dictionary (word) VALUES ('KeptWord');
+    INSERT INTO custom_dictionary (word, deleted_at) VALUES ('DeletedWord', datetime('now'));
 
-  const byClient = db.upsertSnippetFromCloud({
-    id: "cloud-1",
-    client_snippet_id: "client-1",
-    trigger: "intro",
-    replacement: "Hello again",
-    created_at: "2026-07-01T10:00:00.000Z",
-    updated_at: "2026-07-01T11:00:00.000Z",
-  });
-  assert.equal(byClient.id, first.id);
-  assert.equal(byClient.replacement, "Hello again");
+    CREATE TABLE snippets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      trigger TEXT NOT NULL,
+      replacement TEXT NOT NULL,
+      sync_status TEXT DEFAULT 'pending',
+      deleted_at TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT INTO snippets (trigger, replacement) VALUES ('kept', 'Kept replacement');
+    INSERT INTO snippets (trigger, replacement, deleted_at)
+      VALUES ('deleted', 'Deleted replacement', datetime('now'));
+  `);
+  legacy.close();
 
-  const byTrigger = db.upsertSnippetFromCloud({
-    id: "cloud-2",
-    client_snippet_id: "client-2",
-    trigger: "INTRO",
-    replacement: "Case merge",
-    created_at: "2026-07-01T12:00:00.000Z",
-    updated_at: "2026-07-01T12:00:00.000Z",
-  });
-  assert.equal(byTrigger.id, first.id);
-  assert.equal(byTrigger.cloud_id, "cloud-2");
-  assert.equal(byTrigger.client_snippet_id, "client-2");
-  assert.equal(db.db.prepare("SELECT COUNT(*) AS count FROM snippets").get().count, 1);
-});
-
-test("cloud rename onto a trigger another active snippet holds converges without throwing", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-
-  db.upsertSnippetFromCloud({
-    id: "cloud-a",
-    client_snippet_id: "ca",
-    trigger: "foo",
-    replacement: "Foo text",
-    created_at: "2026-07-01T10:00:00.000Z",
-    updated_at: "2026-07-01T10:00:00.000Z",
-  });
-  db.upsertSnippetFromCloud({
-    id: "cloud-b",
-    client_snippet_id: "cb",
-    trigger: "bar",
-    replacement: "Bar text",
-    created_at: "2026-07-01T10:00:00.000Z",
-    updated_at: "2026-07-01T10:00:00.000Z",
+  const db = new DatabaseManager();
+  t.after(() => {
+    db.db.close();
+    fs.rmSync(userDataDir, { force: true, recursive: true });
   });
 
-  const merged = db.upsertSnippetFromCloud({
-    id: "cloud-a",
-    client_snippet_id: "ca",
-    trigger: "bar",
-    replacement: "Foo renamed",
-    created_at: "2026-07-01T10:00:00.000Z",
-    updated_at: "2026-07-01T12:00:00.000Z",
-  });
-
-  assert.equal(merged.trigger, "bar");
-  assert.equal(merged.cloud_id, "cloud-a");
-  assert.deepEqual(db.getSnippets(), [{ trigger: "bar", replacement: "Foo renamed" }]);
-  assert.equal(db.db.prepare("SELECT COUNT(*) AS count FROM snippets").get().count, 1);
-});
-
-test("markSnippetSynced leaves a row pending when its content changed since the push", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-
-  db.setSnippets([{ trigger: "brb", replacement: "be right back" }]);
-  const [pushed] = db.getPendingSnippets();
-
-  // A concurrent edit lands while the push (snapshot 'be right back') is in flight.
-  db.setSnippets([{ trigger: "brb", replacement: "back in a bit" }]);
-
-  const stale = db.markSnippetSynced(
-    pushed.id,
-    "cloud-1",
-    "2026-07-01T10:00:00.000Z",
-    "brb",
-    "be right back"
+  assert.deepEqual(
+    db.getTranscriptions().map(({ text }) => text),
+    ["kept transcript"]
   );
-  assert.equal(stale.changes, 0);
-  const [stillPending] = db.getPendingSnippets();
-  assert.equal(stillPending.id, pushed.id);
-  assert.equal(stillPending.replacement, "back in a bit");
-  assert.equal(stillPending.cloud_id, null);
+  assert.deepEqual(db.getDictionary(), ["KeptWord"]);
+  assert.deepEqual(db.getSnippets(), [{ trigger: "kept", replacement: "Kept replacement" }]);
 
-  const ok = db.markSnippetSynced(
-    pushed.id,
-    "cloud-1",
-    "2026-07-01T11:00:00.000Z",
-    "brb",
-    "back in a bit"
-  );
-  assert.equal(ok.changes, 1);
-  assert.equal(db.getPendingSnippets().length, 0);
-});
-
-test("setSnippets drops triggers longer than the sync limit", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-
-  db.setSnippets([
-    { trigger: "x".repeat(101), replacement: "too long" },
-    { trigger: "ok", replacement: "fine" },
-  ]);
-
-  assert.deepEqual(db.getSnippets(), [{ trigger: "ok", replacement: "fine" }]);
+  db.setDictionary(["ReplacementWord"]);
+  db.setSnippets([{ trigger: "new", replacement: "New replacement" }]);
+  assert.deepEqual(db.getDictionary(), ["ReplacementWord"]);
+  assert.deepEqual(db.getSnippets(), [{ trigger: "new", replacement: "New replacement" }]);
 });

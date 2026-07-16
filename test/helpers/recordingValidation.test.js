@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const load = () => import("../../src/helpers/recordingValidation.js");
+const load = () => import("../../src/helpers/recordingValidation.mjs");
 
 test("allows a recording with audio frames and a real-sized blob", async () => {
   const { evaluateFinishedRecording } = await load();

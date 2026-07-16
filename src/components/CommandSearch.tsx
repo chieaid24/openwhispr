@@ -23,15 +23,14 @@ function relativeTime(
   const minutes = Math.floor(diff / 60000);
   const hours = Math.floor(diff / 3600000);
   const days = Math.floor(diff / 86400000);
-  if (minutes < 1) return t("notes.list.timeNow");
-  if (minutes < 60) return t("notes.list.minutesAgo", { count: minutes });
-  if (hours < 24) return t("notes.list.hoursAgo", { count: hours });
-  if (days < 7) return t("notes.list.daysAgo", { count: days });
+  if (minutes < 1) return t("commandSearch.relativeTime.now");
+  if (minutes < 60) return t("commandSearch.relativeTime.minutesAgo", { count: minutes });
+  if (hours < 24) return t("commandSearch.relativeTime.hoursAgo", { count: hours });
+  if (days < 7) return t("commandSearch.relativeTime.daysAgo", { count: days });
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-// Notes and agent conversations were stripped from this build — the palette
-// searches dictation transcripts only.
+// The palette searches dictation transcripts only.
 export default function CommandSearch({
   open,
   onOpenChange,
