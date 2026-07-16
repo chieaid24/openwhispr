@@ -78,7 +78,7 @@ import { Skeleton } from "./ui/skeleton";
 import { Progress } from "./ui/progress";
 import { useToast } from "./ui/useToast";
 import { useTheme } from "../hooks/useTheme";
-import type { GpuDevice, LocalTranscriptionProvider, InferenceMode } from "../types/electron";
+import type { GpuDevice, InferenceMode } from "../types/electron";
 import logger from "../utils/logger";
 import { SettingsRow, InferenceModeSelector } from "./ui/SettingsSection";
 import type { InferenceModeOption } from "./ui/SettingsSection";
@@ -164,45 +164,16 @@ function SectionHeader({
 }
 
 interface TranscriptionSectionProps {
-  localTranscriptionProvider: string;
-  setLocalTranscriptionProvider: (provider: LocalTranscriptionProvider) => void;
   whisperModel: string;
   setWhisperModel: (model: string) => void;
-  parakeetModel: string;
-  setParakeetModel: (model: string) => void;
 }
 
-function TranscriptionSection({
-  localTranscriptionProvider,
-  setLocalTranscriptionProvider,
-  whisperModel,
-  setWhisperModel,
-  parakeetModel,
-  setParakeetModel,
-}: TranscriptionSectionProps) {
-  const { t } = useTranslation();
-
-  const handleLocalModelSelect = useCallback(
-    (modelId: string) => {
-      if (localTranscriptionProvider === "nvidia") {
-        setParakeetModel(modelId);
-      } else {
-        setWhisperModel(modelId);
-      }
-    },
-    [localTranscriptionProvider, setParakeetModel, setWhisperModel]
-  );
-
+function TranscriptionSection({ whisperModel, setWhisperModel }: TranscriptionSectionProps) {
   return (
     <div className="space-y-4">
       <TranscriptionModelPicker
-        selectedLocalModel={localTranscriptionProvider === "nvidia" ? parakeetModel : whisperModel}
-        onLocalModelSelect={handleLocalModelSelect}
-        selectedLocalProvider={localTranscriptionProvider}
-        onLocalProviderSelect={setLocalTranscriptionProvider}
-        useLocalWhisper
-        onModeChange={noop}
-        mode="local"
+        selectedLocalModel={whisperModel}
+        onLocalModelSelect={setWhisperModel}
         variant="settings"
       />
       <GpuDeviceSelector purpose="transcription" />
@@ -420,8 +391,6 @@ export default function SettingsPage({
   const {
     useLocalWhisper,
     whisperModel,
-    localTranscriptionProvider,
-    parakeetModel,
     uiLanguage,
     preferredLanguage,
     cloudTranscriptionProvider,
@@ -438,8 +407,6 @@ export default function SettingsPage({
     setUseLocalWhisper,
     setUiLanguage,
     setWhisperModel,
-    setLocalTranscriptionProvider,
-    setParakeetModel,
     setCloudTranscriptionProvider,
     setCloudTranscriptionModel,
     setCloudTranscriptionBaseUrl,
@@ -771,7 +738,6 @@ export default function SettingsPage({
         try {
           const results = await Promise.allSettled([
             window.electronAPI?.deleteAllWhisperModels?.(),
-            window.electronAPI?.deleteAllParakeetModels?.(),
             window.electronAPI?.modelDeleteAll?.(),
           ]);
 
@@ -2137,15 +2103,8 @@ EOF`,
           <SpeechToTextTabs
             renderDictation={() => (
               <div className="space-y-6">
-                <TranscriptionSection
-                  localTranscriptionProvider={localTranscriptionProvider}
-                  setLocalTranscriptionProvider={setLocalTranscriptionProvider}
-                  whisperModel={whisperModel}
-                  setWhisperModel={setWhisperModel}
-                  parakeetModel={parakeetModel}
-                  setParakeetModel={setParakeetModel}
-                />
-                {localTranscriptionProvider !== "nvidia" && renderWhisperVadSettings()}
+                <TranscriptionSection whisperModel={whisperModel} setWhisperModel={setWhisperModel} />
+                {renderWhisperVadSettings()}
               </div>
             )}
           />

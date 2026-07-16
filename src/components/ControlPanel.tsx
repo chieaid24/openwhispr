@@ -54,7 +54,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
   );
   const { hotkey } = useHotkey();
   const { toast } = useToast();
-  const { useLocalWhisper, localTranscriptionProvider, useCleanupModel } = useSettings();
+  const { useLocalWhisper, useCleanupModel } = useSettings();
 
   const {
     confirmDialog,
@@ -105,7 +105,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
     if (platform === "darwin" || gpuBannerDismissed) return;
     const detect = async () => {
       const results = { cuda: false, vulkan: false };
-      if (useLocalWhisper && localTranscriptionProvider === "whisper") {
+      if (useLocalWhisper) {
         try {
           const status = await window.electronAPI?.getCudaWhisperStatus?.();
           if (status?.gpuInfo.hasNvidiaGpu && !status.downloaded) results.cuda = true;
@@ -123,7 +123,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
       setGpuAccelAvailable(results);
     };
     detect();
-  }, [useLocalWhisper, localTranscriptionProvider, useCleanupModel, gpuBannerDismissed]);
+  }, [useLocalWhisper, useCleanupModel, gpuBannerDismissed]);
 
   useEffect(() => {
     const cleanup = window.electronAPI?.onShowSettings?.(() => {
@@ -254,17 +254,8 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
         const s = useSettingsStore.getState();
         const result = await window.electronAPI.retryTranscription(id, {
           useLocalWhisper: s.useLocalWhisper,
-          localTranscriptionProvider: s.localTranscriptionProvider,
-          cloudTranscriptionMode: s.cloudTranscriptionMode,
-          cloudTranscriptionProvider: s.cloudTranscriptionProvider,
-          cloudTranscriptionModel: s.cloudTranscriptionModel,
-          cloudTranscriptionBaseUrl: s.cloudTranscriptionBaseUrl,
-          parakeetModel: s.parakeetModel,
           whisperModel: s.whisperModel,
           preferredLanguage: s.preferredLanguage,
-          transcriptionMode: s.transcriptionMode,
-          remoteTranscriptionType: s.remoteTranscriptionType,
-          remoteTranscriptionUrl: s.remoteTranscriptionUrl,
         });
         if (result.success && result.transcription) {
           const rawText = result.transcription.text;

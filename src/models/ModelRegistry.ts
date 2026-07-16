@@ -90,23 +90,7 @@ export interface WhisperModelConfig {
 
 export type WhisperModelsMap = Record<string, WhisperModelInfo>;
 
-export interface ParakeetModelInfo {
-  name: string;
-  description: string;
-  descriptionKey?: string;
-  size: string;
-  sizeMb: number;
-  language: string;
-  supportedLanguages: string[];
-  recommended?: boolean;
-  downloadUrl: string;
-  extractDir: string;
-}
-
-export type ParakeetModelsMap = Record<string, ParakeetModelInfo>;
-
 interface ModelRegistryData {
-  parakeetModels: ParakeetModelsMap;
   whisperModels: WhisperModelsMap;
   transcriptionProviders: TranscriptionProviderData[];
   cloudProviders: CloudProviderData[];
@@ -404,16 +388,6 @@ export function getOpenAiApiConfig(modelId: string, provider?: string): OpenAiAp
   // gpt-5* reasoning models: no temperature
   return { tokenParam: "max_completion_tokens", supportsTemperature: false };
 }
-
-export function getParakeetModels(): ParakeetModelsMap {
-  return modelData.parakeetModels;
-}
-
-export function getParakeetModelInfo(modelId: string): ParakeetModelInfo | undefined {
-  return modelData.parakeetModels[modelId];
-}
-
-export const PARAKEET_MODEL_INFO = modelData.parakeetModels;
 
 export function getWhisperModelConfig(modelId: string): WhisperModelConfig | null {
   const modelInfo = modelData.whisperModels[modelId];

@@ -1,5 +1,3 @@
-export type LocalTranscriptionProvider = "whisper" | "nvidia";
-
 export type InferenceMode = "openwhispr" | "providers" | "local" | "self-hosted" | "enterprise";
 
 export type SelfHostedType = "openai-compatible" | "lan";
@@ -356,65 +354,6 @@ export interface WhisperDownloadProgressData {
   result?: any;
 }
 
-export interface ParakeetCheckResult {
-  installed: boolean;
-  working: boolean;
-  path?: string;
-}
-
-export interface ParakeetModelResult {
-  success: boolean;
-  model: string;
-  downloaded: boolean;
-  path?: string;
-  size_bytes?: number;
-  size_mb?: number;
-  error?: string;
-  code?: string;
-}
-
-export interface ParakeetModelDeleteResult {
-  success: boolean;
-  model: string;
-  deleted: boolean;
-  freed_bytes?: number;
-  freed_mb?: number;
-  error?: string;
-}
-
-export interface ParakeetModelsListResult {
-  success: boolean;
-  models: Array<{ model: string; downloaded: boolean; size_mb?: number }>;
-  cache_dir: string;
-}
-
-export interface ParakeetDownloadProgressData {
-  type: "progress" | "installing" | "complete" | "error";
-  model: string;
-  percentage?: number;
-  downloaded_bytes?: number;
-  total_bytes?: number;
-  error?: string;
-  code?: string;
-}
-
-export interface ParakeetTranscriptionResult {
-  success: boolean;
-  text?: string;
-  message?: string;
-  error?: string;
-}
-
-export interface ParakeetDiagnosticsResult {
-  platform: string;
-  arch: string;
-  resourcesPath: string | null;
-  isPackaged: boolean;
-  sherpaOnnx: { available: boolean; path: string | null };
-  modelsDir: string;
-  models: string[];
-}
-
 export interface PasteToolsResult {
   platform: "darwin" | "win32" | "linux";
   available: boolean;
@@ -556,17 +495,8 @@ declare global {
         id: number,
         settings?: {
           useLocalWhisper: boolean;
-          localTranscriptionProvider: string;
-          cloudTranscriptionMode: string;
-          cloudTranscriptionProvider: string;
-          cloudTranscriptionModel: string;
-          cloudTranscriptionBaseUrl?: string;
-          parakeetModel: string;
           whisperModel: string;
           preferredLanguage?: string;
-          transcriptionMode?: InferenceMode;
-          remoteTranscriptionType?: SelfHostedType;
-          remoteTranscriptionUrl?: string;
         }
       ) => Promise<{
         success: boolean;
@@ -717,7 +647,6 @@ declare global {
       saveAllKeysToEnv: () => Promise<{ success: boolean; path: string }>;
       syncStartupPreferences: (prefs: {
         useLocalWhisper: boolean;
-        localTranscriptionProvider: LocalTranscriptionProvider;
         model?: string;
         cleanupProvider: string;
         cleanupModel?: string;
@@ -778,33 +707,6 @@ declare global {
         }) => void
       ) => () => void;
       onCudaFallbackNotification: (callback: () => void) => () => void;
-
-      // Parakeet operations (NVIDIA via sherpa-onnx)
-      transcribeLocalParakeet: (
-        audioBlob: ArrayBuffer,
-        options?: { model?: string }
-      ) => Promise<ParakeetTranscriptionResult>;
-      checkParakeetInstallation: () => Promise<ParakeetCheckResult>;
-      downloadParakeetModel: (modelName: string) => Promise<ParakeetModelResult>;
-      onParakeetDownloadProgress: (
-        callback: (event: any, data: ParakeetDownloadProgressData) => void
-      ) => () => void;
-      checkParakeetModelStatus: (modelName: string) => Promise<ParakeetModelResult>;
-      listParakeetModels: () => Promise<ParakeetModelsListResult>;
-      deleteParakeetModel: (modelName: string) => Promise<ParakeetModelDeleteResult>;
-      deleteAllParakeetModels: () => Promise<{
-        success: boolean;
-        deleted_count?: number;
-        freed_bytes?: number;
-        freed_mb?: number;
-        error?: string;
-      }>;
-      cancelParakeetDownload: () => Promise<{
-        success: boolean;
-        message?: string;
-        error?: string;
-      }>;
-      getParakeetDiagnostics: () => Promise<ParakeetDiagnosticsResult>;
 
       // Local AI model management
       modelGetAll: () => Promise<any[]>;

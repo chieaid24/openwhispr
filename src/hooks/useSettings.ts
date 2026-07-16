@@ -2,15 +2,13 @@ import React, { createContext, useCallback, useContext, useEffect, useRef } from
 import { useSettingsStore, initializeSettings } from "../stores/settingsStore";
 import logger from "../utils/logger";
 import { useLocalStorage } from "./useLocalStorage";
-import type { LocalTranscriptionProvider, InferenceMode, SelfHostedType } from "../types/electron";
+import type { InferenceMode, SelfHostedType } from "../types/electron";
 import type { Snippet } from "../utils/snippets";
 
 export interface TranscriptionSettings {
   uiLanguage: string;
   useLocalWhisper: boolean;
   whisperModel: string;
-  localTranscriptionProvider: LocalTranscriptionProvider;
-  parakeetModel: string;
   allowOpenAIFallback: boolean;
   allowLocalFallback: boolean;
   fallbackWhisperModel: string;
@@ -169,9 +167,7 @@ function useSettingsInternal() {
   // Sync startup pre-warming preferences to main process
   const {
     useLocalWhisper,
-    localTranscriptionProvider,
     whisperModel,
-    parakeetModel,
     cleanupProvider,
     cleanupModel,
     dictationAgentProvider,
@@ -181,12 +177,10 @@ function useSettingsInternal() {
   useEffect(() => {
     if (typeof window === "undefined" || !window.electronAPI?.syncStartupPreferences) return;
 
-    const model = localTranscriptionProvider === "nvidia" ? parakeetModel : whisperModel;
     window.electronAPI
       .syncStartupPreferences({
         useLocalWhisper,
-        localTranscriptionProvider,
-        model: model || undefined,
+        model: whisperModel || undefined,
         cleanupProvider,
         cleanupModel: cleanupProvider === "local" ? cleanupModel : undefined,
         dictationAgentProvider,
@@ -201,9 +195,7 @@ function useSettingsInternal() {
       );
   }, [
     useLocalWhisper,
-    localTranscriptionProvider,
     whisperModel,
-    parakeetModel,
     cleanupProvider,
     cleanupModel,
     dictationAgentProvider,
@@ -214,8 +206,6 @@ function useSettingsInternal() {
     useLocalWhisper: store.useLocalWhisper,
     whisperModel: store.whisperModel,
     uiLanguage: store.uiLanguage,
-    localTranscriptionProvider: store.localTranscriptionProvider,
-    parakeetModel: store.parakeetModel,
     allowOpenAIFallback: store.allowOpenAIFallback,
     allowLocalFallback: store.allowLocalFallback,
     fallbackWhisperModel: store.fallbackWhisperModel,
@@ -260,8 +250,6 @@ function useSettingsInternal() {
     setUseLocalWhisper: store.setUseLocalWhisper,
     setWhisperModel: store.setWhisperModel,
     setUiLanguage: store.setUiLanguage,
-    setLocalTranscriptionProvider: store.setLocalTranscriptionProvider,
-    setParakeetModel: store.setParakeetModel,
     setAllowOpenAIFallback: store.setAllowOpenAIFallback,
     setAllowLocalFallback: store.setAllowLocalFallback,
     setFallbackWhisperModel: store.setFallbackWhisperModel,

@@ -94,7 +94,6 @@
         "whisper-cpp-*",
         "whisper-server-*",
         "llama-server-*",
-        "sherpa-onnx-*",
         "macos-globe-listener",
         "macos-fast-paste",
         "macos-text-monitor",
