@@ -1,4 +1,4 @@
-import React, { Suspense, useState, useEffect, useRef, useCallback } from "react";
+import React, { Suspense, useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "./ui/button";
 import { Zap } from "lucide-react";
@@ -6,7 +6,6 @@ import { ConfirmDialog, AlertDialog } from "./ui/dialog";
 import { useDialogs } from "../hooks/useDialogs";
 import { useHotkey } from "../hooks/useHotkey";
 import { useToast } from "./ui/useToast";
-import { useSettings } from "../hooks/useSettings";
 import {
   useTranscriptions,
   useShowDiscarded,
@@ -20,7 +19,6 @@ import ControlPanelSidebar, { type ControlPanelView } from "./ControlPanelSideba
 import WindowControls from "./WindowControls";
 
 import { getCachedPlatform } from "../utils/platform";
-import { isAccessibilitySkipped } from "../utils/permissions";
 import HistoryView from "./HistoryView";
 
 const platform = getCachedPlatform();
@@ -51,7 +49,6 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
   );
   const { hotkey } = useHotkey();
   const { toast } = useToast();
-  const { useLocalWhisper } = useSettings();
 
   const {
     confirmDialog,
@@ -101,14 +98,13 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
   useEffect(() => {
     if (platform === "darwin" || gpuBannerDismissed) return;
     const detect = async () => {
-      if (!useLocalWhisper) return;
       try {
         const status = await window.electronAPI?.getCudaWhisperStatus?.();
         if (status?.gpuInfo.hasNvidiaGpu && !status.downloaded) setGpuAccelAvailable(true);
       } catch {}
     };
     detect();
-  }, [useLocalWhisper, gpuBannerDismissed]);
+  }, [gpuBannerDismissed]);
 
   useEffect(() => {
     const cleanup = window.electronAPI?.onShowSettings?.(() => {
@@ -116,21 +112,6 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
     });
     return () => cleanup?.();
   }, []);
-
-  // When accessibility is missing on macOS, open the permissions settings page
-  useEffect(() => {
-    const cleanup = window.electronAPI?.onAccessibilityMissing?.(async () => {
-      if (isAccessibilitySkipped()) return;
-      setSettingsSection("privacyData");
-      setShowSettings(true);
-      toast({
-        title: t("controlPanel.accessibilityMissing.title"),
-        description: t("controlPanel.accessibilityMissing.description"),
-        duration: 10000,
-      });
-    });
-    return () => cleanup?.();
-  }, [toast, t]);
 
   const copyToClipboard = useCallback(
     async (text: string) => {
@@ -238,15 +219,11 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
       try {
         const s = useSettingsStore.getState();
         const result = await window.electronAPI.retryTranscription(id, {
-          useLocalWhisper: s.useLocalWhisper,
           whisperModel: s.whisperModel,
           preferredLanguage: s.preferredLanguage,
         });
         if (result.success && result.transcription) {
-          const rawText = result.transcription.text;
-          let finalTranscription = result.transcription;
-
-          updateInStore(finalTranscription);
+          updateInStore(result.transcription);
           toast({
             title: t(
               options?.isRecover
@@ -365,7 +342,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
                           size="sm"
                           className="h-7 text-xs"
                           onClick={() => {
-                            setSettingsSection("transcription");
+                            setSettingsSection("speechToText");
                             setShowSettings(true);
                           }}
                         >
@@ -398,10 +375,6 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
                 onRetryTranscription={retryTranscription}
                 showDiscarded={showDiscarded}
                 onToggleDiscarded={toggleShowDiscarded}
-                onOpenSettings={(section) => {
-                  setSettingsSection(section);
-                  setShowSettings(true);
-                }}
               />
             )}
             {activeView === "dictionary" && (

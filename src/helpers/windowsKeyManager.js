@@ -4,8 +4,7 @@
  * Modifier-only and right-side-modifier hotkeys can't register through Electron's
  * globalShortcut, so each one is watched by a native low-level keyboard hook. One
  * hook process is spawned per watched key; key-down/key-up events are emitted
- * tagged with the key so the caller can route them to the right hotkey slot
- * (dictation, voice agent, agent, meeting) and drive push-to-talk.
+ * tagged with the key so the caller can route them to the right hotkey slot.
  */
 
 const { spawn } = require("child_process");

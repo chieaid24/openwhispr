@@ -33,7 +33,6 @@ function readStringArray(key: string, fallback: string[]): string[] {
 }
 
 const BOOLEAN_SETTINGS = new Set([
-  "useLocalWhisper",
   "preferBuiltInMic",
   "audioCuesEnabled",
   "floatingIconAutoHide",
@@ -43,7 +42,6 @@ const BOOLEAN_SETTINGS = new Set([
   "keepTranscriptionInClipboard",
   "dataRetentionEnabled",
   "saveDiscardedTranscriptions",
-  "notificationsEnabled",
 ]);
 
 const ARRAY_SETTINGS = new Set(["customDictionary", "snippets"]);
@@ -99,7 +97,6 @@ export interface SettingsState extends TranscriptionSettings {
   audioCuesEnabled: boolean;
   floatingIconAutoHide: boolean;
   startMinimized: boolean;
-  notificationsEnabled: boolean;
   dictationSileroEnabled: boolean;
   whisperVadThreshold: number;
   whisperVadMinSpeechDurationMs: number;
@@ -111,7 +108,6 @@ export interface SettingsState extends TranscriptionSettings {
   autoPasteEnabled: boolean;
   keepTranscriptionInClipboard: boolean;
 
-  setUseLocalWhisper: (value: boolean) => void;
   setWhisperModel: (value: string) => void;
   setPreferredLanguage: (value: string) => void;
   setCustomDictionary: (words: string[]) => void;
@@ -133,7 +129,6 @@ export interface SettingsState extends TranscriptionSettings {
   setAudioCuesEnabled: (value: boolean) => void;
   setFloatingIconAutoHide: (enabled: boolean) => void;
   setStartMinimized: (enabled: boolean) => void;
-  setNotificationsEnabled: (value: boolean) => void;
   setDictationSileroEnabled: (value: boolean) => void;
   setWhisperVadThreshold: (value: number) => void;
   setWhisperVadMinSpeechDurationMs: (value: number) => void;
@@ -188,7 +183,6 @@ const STALE_SECRET_LOCALSTORAGE_KEYS = [
 
 export const useSettingsStore = create<SettingsState>()((set, get) => ({
   uiLanguage: normalizeUiLanguage(isBrowser ? localStorage.getItem("uiLanguage") : null),
-  useLocalWhisper: true,
   whisperModel: readString("whisperModel", "base"),
   preferredLanguage: readString("preferredLanguage", "auto"),
   customDictionary: readStringArray("customDictionary", []),
@@ -226,7 +220,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   audioCuesEnabled: readBoolean("audioCuesEnabled", true),
   floatingIconAutoHide: readBoolean("floatingIconAutoHide", false),
   startMinimized: readBoolean("startMinimized", false),
-  notificationsEnabled: readBoolean("notificationsEnabled", true),
   dictationSileroEnabled: readBoolean("dictationSileroEnabled", true),
   whisperVadThreshold: clampVadValue("threshold", readString("whisperVadThreshold", "0.5")),
   whisperVadMinSpeechDurationMs: clampVadValue(
@@ -254,7 +247,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   autoPasteEnabled: readBoolean("autoPasteEnabled", true),
   keepTranscriptionInClipboard: readBoolean("keepTranscriptionInClipboard", false),
 
-  setUseLocalWhisper: createBooleanSetter("useLocalWhisper"),
   setWhisperModel: createStringSetter("whisperModel"),
   setPreferredLanguage: createStringSetter("preferredLanguage"),
 
@@ -371,7 +363,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     }
   },
 
-  setNotificationsEnabled: createBooleanSetter("notificationsEnabled"),
   setDictationSileroEnabled: (value: boolean) => {
     if (isBrowser) localStorage.setItem("dictationSileroEnabled", String(value));
     useSettingsStore.setState({ dictationSileroEnabled: value });
@@ -441,7 +432,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
 
   updateTranscriptionSettings: (settings: Partial<TranscriptionSettings>) => {
     const s = useSettingsStore.getState();
-    if (settings.useLocalWhisper !== undefined) s.setUseLocalWhisper(settings.useLocalWhisper);
     if (settings.uiLanguage !== undefined) s.setUiLanguage(settings.uiLanguage);
     if (settings.whisperModel !== undefined) s.setWhisperModel(settings.whisperModel);
     if (settings.preferredLanguage !== undefined)
@@ -470,11 +460,11 @@ export async function initializeSettings(): Promise<void> {
   const state = useSettingsStore.getState();
 
   if (window.electronAPI) {
-    // Cloud providers were stripped; there are no secrets to hydrate. Clear
-    // any stale plaintext keys older builds left in localStorage.
+    // Clear sensitive and provider-mode values left by older builds.
     for (const key of STALE_SECRET_LOCALSTORAGE_KEYS) {
       localStorage.removeItem(key);
     }
+    localStorage.removeItem("useLocalWhisper");
 
     // Sync dictation key from main process.
     // localStorage holds the user's preferred hotkey. Only populate from .env

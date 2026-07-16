@@ -3,9 +3,10 @@ import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
 import { ChevronDown, Search, X, Check } from "lucide-react";
 import registry from "../../config/languageRegistry.json";
-import { LIST_SEARCH_THRESHOLD } from "../../config/constants";
 
-export interface LanguageOption {
+const LIST_SEARCH_THRESHOLD = 12;
+
+interface LanguageOption {
   value: string;
   label: string;
   flag: string;

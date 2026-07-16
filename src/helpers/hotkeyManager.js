@@ -705,8 +705,6 @@ class HotkeyManager extends EventEmitter {
         };
       }
       const hotkeyStr = hotkeys.join(",");
-      // DE backends bind one accelerator per slot; extras stay in storage.
-      const primary = hotkeys[0];
 
       for (const hotkey of hotkeys) {
         const conflict = this._findSlotConflict("dictation", hotkey);

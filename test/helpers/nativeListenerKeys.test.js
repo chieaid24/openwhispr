@@ -19,8 +19,8 @@ const makeManager = (slots) => {
 test("tap mode watches modifier-only hotkeys for every slot", () => {
   const mgr = makeManager({
     dictation: "Control+Super",
-    voiceAgent: "Control+Alt",
-    agent: "Alt+Super",
+    secondary: "Control+Alt",
+    tertiary: "Alt+Super",
   });
   assert.deepEqual(mgr.getNativeListenerKeys("tap").sort(), [
     "Alt+Super",
@@ -30,25 +30,25 @@ test("tap mode watches modifier-only hotkeys for every slot", () => {
 });
 
 test("regular key hotkeys are left to globalShortcut in tap mode", () => {
-  const mgr = makeManager({ dictation: "F8", voiceAgent: "Control+Shift+A" });
+  const mgr = makeManager({ dictation: "F8", secondary: "Control+Shift+A" });
   assert.deepEqual(mgr.getNativeListenerKeys("tap"), []);
 });
 
 test("push mode watches the dictation key even when it is a regular key", () => {
-  const mgr = makeManager({ dictation: "F8", voiceAgent: "Control+Shift+A" });
+  const mgr = makeManager({ dictation: "F8", secondary: "Control+Shift+A" });
   assert.deepEqual(mgr.getNativeListenerKeys("push"), ["F8"]);
 });
 
 test("push mode does not push-enable non-dictation slots", () => {
-  const mgr = makeManager({ dictation: "Control+Super", agent: "F9" });
+  const mgr = makeManager({ dictation: "Control+Super", tertiary: "F9" });
   assert.deepEqual(mgr.getNativeListenerKeys("push"), ["Control+Super"]);
 });
 
 test("right-side modifiers use the native listener; globe/empty slots do not", () => {
   const mgr = makeManager({
     dictation: "GLOBE",
-    voiceAgent: "RightControl",
-    agent: "",
+    secondary: "RightControl",
+    tertiary: "",
   });
   assert.deepEqual(mgr.getNativeListenerKeys("tap"), ["RightControl"]);
 });
@@ -67,12 +67,12 @@ test("push mode watches every dictation hotkey, including regular keys", () => {
 test("membership and lookup helpers work across multi-hotkey slots", () => {
   const mgr = makeManager({
     dictation: ["GLOBE", "Control+Shift+R"],
-    agent: "Control+Alt",
+    tertiary: "Control+Alt",
   });
   assert.equal(mgr.slotHasHotkey("dictation", "Control+Shift+R"), true);
   assert.equal(mgr.slotHasHotkey("dictation", "F12"), false);
   assert.equal(mgr.findSlotByHotkey("Control+Shift+R"), "dictation");
-  assert.equal(mgr.findSlotByHotkey("Control+Alt"), "agent");
+  assert.equal(mgr.findSlotByHotkey("Control+Alt"), "tertiary");
   assert.equal(mgr.findSlotByHotkey("Nope"), null);
   assert.deepEqual(mgr.getSlotHotkeys("dictation"), ["GLOBE", "Control+Shift+R"]);
   assert.equal(mgr.getSlotHotkey("dictation"), "GLOBE");
@@ -81,14 +81,14 @@ test("membership and lookup helpers work across multi-hotkey slots", () => {
 test("_findSlotConflict detects a hotkey already bound to another slot's list", () => {
   const mgr = makeManager({
     dictation: ["GLOBE", "Control+Shift+R"],
-    agent: "Control+Alt",
+    tertiary: "Control+Alt",
   });
-  // Re-using a dictation hotkey for the agent slot should conflict.
-  const conflict = mgr._findSlotConflict("agent", "Control+Shift+R");
+  // Re-using a dictation hotkey for the tertiary slot should conflict.
+  const conflict = mgr._findSlotConflict("tertiary", "Control+Shift+R");
   assert.equal(conflict?.reason, "slot_conflict");
   assert.equal(conflict?.conflictSlot, "dictation");
   // A fresh hotkey does not conflict.
-  assert.equal(mgr._findSlotConflict("agent", "F7"), null);
+  assert.equal(mgr._findSlotConflict("tertiary", "F7"), null);
   // Re-checking a slot against its own hotkey is not a conflict.
   assert.equal(mgr._findSlotConflict("dictation", "GLOBE"), null);
 });

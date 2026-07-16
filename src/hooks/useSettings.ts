@@ -6,7 +6,6 @@ import type { Snippet } from "../utils/snippets";
 
 export interface TranscriptionSettings {
   uiLanguage: string;
-  useLocalWhisper: boolean;
   whisperModel: string;
   preferredLanguage: string;
   customDictionary: string[];
@@ -79,14 +78,13 @@ function useSettingsInternal() {
   }, []);
 
   // Sync startup pre-warming preferences to main process
-  const { useLocalWhisper, whisperModel } = store;
+  const { whisperModel } = store;
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.electronAPI?.syncStartupPreferences) return;
 
     window.electronAPI
       .syncStartupPreferences({
-        useLocalWhisper,
         model: whisperModel || undefined,
       })
       .catch((err) =>
@@ -96,10 +94,9 @@ function useSettingsInternal() {
           "settings"
         )
       );
-  }, [useLocalWhisper, whisperModel]);
+  }, [whisperModel]);
 
   return {
-    useLocalWhisper: store.useLocalWhisper,
     whisperModel: store.whisperModel,
     uiLanguage: store.uiLanguage,
     preferredLanguage: store.preferredLanguage,
@@ -108,7 +105,6 @@ function useSettingsInternal() {
     setSnippets: store.setSnippets,
     dictationKey: store.dictationKey,
     theme: store.theme,
-    setUseLocalWhisper: store.setUseLocalWhisper,
     setWhisperModel: store.setWhisperModel,
     setUiLanguage: store.setUiLanguage,
     setPreferredLanguage: store.setPreferredLanguage,
@@ -117,8 +113,6 @@ function useSettingsInternal() {
     setTheme: store.setTheme,
     activationMode: store.activationMode,
     setActivationMode: store.setActivationMode,
-    notificationsEnabled: store.notificationsEnabled,
-    setNotificationsEnabled: store.setNotificationsEnabled,
     audioCuesEnabled: store.audioCuesEnabled,
     setAudioCuesEnabled: store.setAudioCuesEnabled,
     floatingIconAutoHide: store.floatingIconAutoHide,

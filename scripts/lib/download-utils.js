@@ -258,16 +258,8 @@ async function extractZip(zipPath, destDir) {
   }
 }
 
-function extractTarGz(tarPath, destDir) {
-  execSync(`tar -xzf "${tarPath}" -C "${destDir}"`, { stdio: "inherit" });
-}
-
 async function extractArchive(archivePath, destDir) {
-  if (archivePath.endsWith(".tar.gz") || archivePath.endsWith(".tgz")) {
-    extractTarGz(archivePath, destDir);
-  } else {
-    await extractZip(archivePath, destDir);
-  }
+  await extractZip(archivePath, destDir);
 }
 
 function findBinaryInDir(dir, binaryName, maxDepth = 5, currentDepth = 0) {
@@ -306,11 +298,8 @@ function parseArgs() {
   }
 
   return {
-    targetPlatform,
-    targetArch,
     platformArch: `${targetPlatform}-${targetArch}`,
     isCurrent: args.includes("--current"),
-    isAll: args.includes("--all"),
     isForce: args.includes("--force"),
     shouldCleanup:
       args.includes("--clean") ||
@@ -326,8 +315,7 @@ function setExecutable(filePath) {
 }
 
 function cleanupFiles(binDir, prefix, keepPrefix) {
-  // Never delete shared libraries; only platform binaries. The b9763 split ships
-  // llama-server-impl.dll, which shares the "llama-server" prefix and must survive.
+  // Never delete shared libraries; only platform binaries.
   const isLibrary = (f) => /\.(dll|dylib)$/i.test(f) || /\.so(\.\d+)*$/.test(f);
   const files = fs.readdirSync(binDir).filter((f) => f.startsWith(prefix));
   files.forEach((file) => {

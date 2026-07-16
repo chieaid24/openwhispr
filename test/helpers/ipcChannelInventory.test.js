@@ -3,7 +3,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const IPC_HANDLERS_PATH = path.join(__dirname, "..", "..", "src", "helpers", "ipcHandlers.js");
+const source = fs.readFileSync(
+  path.join(__dirname, "..", "..", "src", "helpers", "ipcHandlers.js"),
+  "utf8"
+);
 
 const EXPECTED_REGISTRATIONS = `
 handle:window-minimize
@@ -12,50 +15,34 @@ handle:window-close
 handle:window-is-maximized
 handle:hide-window
 handle:show-dictation-panel
-handle:force-stop-dictation
 handle:set-main-window-interactivity
-handle:set-notification-interactivity
 handle:resize-main-window
 handle:db-save-transcription
 handle:db-get-transcriptions
 handle:db-clear-transcriptions
 handle:db-delete-transcription
 handle:save-transcription-audio
-handle:get-audio-path
 handle:show-audio-in-folder
-handle:get-audio-buffer
-handle:delete-transcription-audio
 handle:get-audio-storage-usage
 handle:delete-all-audio
-handle:get-transcription-by-id
 on:auto-learn-changed
 handle:db-get-dictionary
 handle:db-set-dictionary
-handle:db-broadcast-dictionary-updated
 handle:db-get-snippets
 handle:db-set-snippets
-handle:db-broadcast-snippets-updated
 handle:undo-learned-corrections
 handle:export-dictionary
 handle:paste-text
 handle:check-accessibility-permission
-handle:prompt-accessibility-permission
 handle:read-clipboard
-handle:write-clipboard
 handle:check-paste-tools
 handle:transcribe-local-whisper
 handle:check-whisper-installation
-handle:get-audio-diagnostics
 handle:download-whisper-model
-handle:check-model-status
 handle:list-whisper-models
 handle:delete-whisper-model
 handle:delete-all-whisper-models
 handle:cancel-whisper-download
-handle:whisper-server-start
-handle:whisper-server-stop
-handle:whisper-server-status
-handle:detect-gpu
 handle:list-gpus
 handle:set-gpu-device-index
 handle:get-gpu-device-index
@@ -63,7 +50,6 @@ handle:get-cuda-whisper-status
 handle:download-cuda-whisper-binary
 handle:cancel-cuda-whisper-download
 handle:delete-cuda-whisper-binary
-handle:check-ffmpeg-availability
 handle:cleanup-app
 handle:update-hotkey
 handle:set-hotkey-listening-mode
@@ -72,7 +58,6 @@ handle:register-cancel-hotkey
 handle:unregister-cancel-hotkey
 handle:start-window-drag
 handle:stop-window-drag
-handle:open-external
 handle:get-auto-start-enabled
 handle:set-auto-start-enabled
 handle:get-dictation-key
@@ -80,11 +65,8 @@ handle:save-dictation-key
 handle:get-active-dictation-key
 handle:get-effective-default-hotkey
 handle:get-activation-mode
-handle:save-activation-mode
 handle:get-ui-language
-handle:save-ui-language
 handle:set-ui-language
-handle:save-all-keys-to-env
 handle:sync-startup-preferences
 handle:get-log-level
 handle:app-log
@@ -94,31 +76,22 @@ handle:open-accessibility-settings
 handle:request-microphone-access
 handle:check-microphone-access
 handle:retry-transcription
-handle:update-transcription-text
 handle:open-whisper-models-folder
 handle:get-debug-state
 handle:set-debug-logging
 handle:open-logs-folder
 handle:get-app-version
-handle:acquire-recording-lock
-handle:release-recording-lock
-handle:get-md5-hash
-handle:sync-notification-preferences
-handle:whisper-vad-get-config
 handle:whisper-vad-set-config
 `
   .trim()
   .split("\n");
 
 const EXPECTED_EMISSIONS = `
-broadcastToWindows:cuda-fallback-notification
 broadcastToWindows:dictionary-updated
 broadcastToWindows:corrections-learned
 broadcastToWindows:transcription-added
 broadcastToWindows:transcriptions-cleared
 broadcastToWindows:transcription-updated
-broadcastToWindows:dictionary-updated
-broadcastToWindows:snippets-updated
 broadcastToWindows:dictionary-updated
 event.sender.send:no-audio-detected
 event.sender.send:whisper-download-progress
@@ -130,7 +103,7 @@ broadcastToWindows:transcription-deleted
   .trim()
   .split("\n");
 
-function getLiteralChannelInventory(source) {
+function getLiteralChannelInventory() {
   const registrations = [...source.matchAll(/ipcMain\.(handle|on)\(\s*["']([^"']+)["']/g)].map(
     (match) => `${match[1]}:${match[2]}`
   );
@@ -139,9 +112,7 @@ function getLiteralChannelInventory(source) {
       index: match.index,
       value: `event.sender.send:${match[1]}`,
     })),
-    ...[
-      ...source.matchAll(/(?:this\.)?broadcastToWindows\(\s*["']([^"']+)["']/g),
-    ].map((match) => ({
+    ...[...source.matchAll(/(?:this\.)?broadcastToWindows\(\s*["']([^"']+)["']/g)].map((match) => ({
       index: match.index,
       value: `broadcastToWindows:${match[1]}`,
     })),
@@ -153,9 +124,7 @@ function getLiteralChannelInventory(source) {
 }
 
 test("ipcHandlers literal channel inventory stays stable", () => {
-  const source = fs.readFileSync(IPC_HANDLERS_PATH, "utf8");
-  const inventory = getLiteralChannelInventory(source);
-
+  const inventory = getLiteralChannelInventory();
   assert.deepEqual(inventory.registrations, EXPECTED_REGISTRATIONS);
   assert.deepEqual(inventory.emissions, EXPECTED_EMISSIONS);
 });

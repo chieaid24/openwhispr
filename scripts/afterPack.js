@@ -1,8 +1,8 @@
 // electron-builder afterPack hook
 //
 // Runs after electron-builder assembles the output directory but before the
-// final installer (DMG/NSIS/AppImage) is created. Operates only on the output
-// directory — never touches source node_modules/.
+// final installer (DMG/NSIS) is created. Operates only on the output directory
+// and never touches source node_modules/.
 //
 // 1. Fails the build if required binaries (ffmpeg-static) are missing from
 //    app.asar.unpacked/.

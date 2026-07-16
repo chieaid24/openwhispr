@@ -20,7 +20,7 @@ interface MicrophoneSettingsProps {
   onDeviceSelect: (deviceId: string) => void;
 }
 
-export const MicrophoneSettings: React.FC<MicrophoneSettingsProps> = ({
+const MicrophoneSettings: React.FC<MicrophoneSettingsProps> = ({
   preferBuiltInMic,
   selectedMicDeviceId,
   onPreferBuiltInChange,

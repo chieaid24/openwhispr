@@ -2,12 +2,6 @@
   "appId": "com.gizmolabs.openwhispr",
   "afterPack": "scripts/afterPack.js",
   "productName": "OpenWhispr",
-  "protocols": {
-    "name": "OpenWhispr Protocol",
-    "schemes": [
-      "openwhispr"
-    ]
-  },
   "directories": {
     "output": "dist"
   },
@@ -20,17 +14,14 @@
     "node_modules/**/*",
     "src/dist/**/*",
     "src/helpers/**/*",
-    "src/config/**/*",
+    "!src/helpers/audioManager.js",
+    "!src/helpers/*.mjs",
     "src/constants/**/*",
-    "src/locales/**/*",
-    "src/hooks/**/*",
-    "src/models/**/*",
-    "src/services/localReasoningBridge.js",
-    "src/types/**/*",
-    "src/utils.js",
-    "src/utils/**/*",
-    "src/updater.js",
-    "src/components.json",
+    "src/locales/en/translation.json",
+    "src/utils/correctionLearner.js",
+    "src/utils/gpuDetection.js",
+    "src/utils/process.js",
+    "src/utils/serverUtils.js",
     "!node_modules/.cache/**/*",
     "!src/node_modules/**/*",
     "!**/node_modules/electron/**",
@@ -53,8 +44,6 @@
     "!**/node_modules/@esbuild/**",
     "!**/node_modules/rollup/**",
     "!**/node_modules/@rollup/**",
-    "!**/node_modules/postcss/**",
-    "!**/node_modules/autoprefixer/**",
     "!**/node_modules/tailwindcss/**",
     "!**/node_modules/@tailwindcss/**",
     "!**/node_modules/lightningcss*/**",
@@ -66,12 +55,9 @@
     "!**/node_modules/clsx/**",
     "!**/node_modules/tailwind-merge/**",
     "!**/node_modules/tw-animate-css/**",
-    "!**/node_modules/react-markdown/**",
-    "!**/node_modules/shadcn-ui/**",
     "!**/node_modules/@types/**",
     "!**/node_modules/concurrently/**",
     "!**/node_modules/cross-env/**",
-    "!**/node_modules/@electron/notarize/**",
     "!**/node_modules/**/test/**",
     "!**/node_modules/**/tests/**",
     "!**/node_modules/**/*.ts",
@@ -79,13 +65,11 @@
     "!**/node_modules/**/CHANGELOG*",
     "!**/node_modules/**/.github/**"
   ],
-  "asarUnpack": [
-    "**/node_modules/ffmpeg-static/**/*",
-    "**/node_modules/better-sqlite3/**/*"
-  ],
+  "asarUnpack": ["**/node_modules/ffmpeg-static/**/*", "**/node_modules/better-sqlite3/**/*"],
   "extraResources": [
-    ".env",
-    "src/assets/**/*",
+    "src/assets/icon.png",
+    "src/assets/icon.ico",
+    "src/assets/iconTemplate@3x.png",
     {
       "from": "resources/bin/",
       "to": "bin/",
@@ -106,10 +90,7 @@
   ],
   "mac": {
     "category": "public.app-category.productivity",
-    "target": [
-      "dmg",
-      "zip"
-    ],
+    "target": ["dmg", "zip"],
     "icon": "src/assets/icon.icns",
     "gatekeeperAssess": false,
     "hardenedRuntime": true,
@@ -127,15 +108,11 @@
       "LSUIElement": false,
       "CFBundleIconName": "openwhispr",
       "NSMicrophoneUsageDescription": "OpenWhispr uses the microphone to capture your voice for transcription.",
-      "NSAudioCaptureUsageDescription": "OpenWhispr uses system audio to capture other participants' audio from calls and meetings.",
       "NSAccessibilityUsageDescription": "OpenWhispr needs accessibility permissions to paste transcribed text into other applications."
     }
   },
   "win": {
-    "target": [
-      "nsis",
-      "portable"
-    ],
+    "target": ["nsis", "portable"],
     "icon": "src/assets/icon.ico",
     "extraResources": [
       {

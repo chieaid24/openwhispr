@@ -14,7 +14,6 @@ interface HistoryViewProps {
   copyToClipboard: (text: string) => void;
   deleteTranscription: (id: number) => void;
   clearAllTranscriptions: () => void;
-  onOpenSettings: (section?: string) => void;
   onShowAudioInFolder: (id: number) => void;
   onRetryTranscription: (id: number, options?: { isRecover?: boolean }) => Promise<void>;
   showDiscarded: boolean;
@@ -28,7 +27,6 @@ export default function HistoryView({
   copyToClipboard,
   deleteTranscription,
   clearAllTranscriptions,
-  onOpenSettings,
   onShowAudioInFolder,
   onRetryTranscription,
   showDiscarded,
@@ -226,7 +224,6 @@ export default function HistoryView({
                           onDelete={deleteTranscription}
                           onShowAudioInFolder={onShowAudioInFolder}
                           onRetryTranscription={onRetryTranscription}
-                          onOpenSettings={() => onOpenSettings("transcription")}
                         />
                       ))}
                     </div>

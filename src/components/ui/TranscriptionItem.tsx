@@ -12,10 +12,7 @@ import {
   AlertCircle,
   ArchiveRestore,
 } from "lucide-react";
-import type {
-  TranscriptionItem as TranscriptionItemType,
-  TranscriptionErrorCode,
-} from "../../types/electron";
+import type { TranscriptionItem as TranscriptionItemType } from "../../types/electron";
 import { cn } from "../lib/utils";
 import { getCachedPlatform } from "../../utils/platform";
 import { formatMmSs } from "../../utils/formatDuration";
@@ -34,7 +31,6 @@ interface TranscriptionItemProps {
   onDelete: (id: number) => void;
   onShowAudioInFolder?: (id: number) => void;
   onRetryTranscription?: (id: number, options?: { isRecover?: boolean }) => Promise<void>;
-  onOpenSettings?: () => void;
 }
 
 export default function TranscriptionItem({
@@ -43,7 +39,6 @@ export default function TranscriptionItem({
   onDelete,
   onShowAudioInFolder,
   onRetryTranscription,
-  onOpenSettings,
 }: TranscriptionItemProps) {
   const { t, i18n } = useTranslation();
   const [isHovered, setIsHovered] = useState(false);
@@ -79,14 +74,6 @@ export default function TranscriptionItem({
   const hasAudio = item.has_audio === 1;
   const showUtilityGroup = hasRawText || hasAudio;
 
-  const errorCode = item.error_code as TranscriptionErrorCode;
-  const isConfigError =
-    errorCode === "API_KEY_MISSING" ||
-    errorCode === "INVALID_KEY" ||
-    errorCode === "MODEL_NOT_AVAILABLE";
-  const isLimitError = errorCode === "LIMIT_REACHED";
-  const isOfflineError = errorCode === "OFFLINE";
-
   return (
     <div
       className={cn(
@@ -117,38 +104,6 @@ export default function TranscriptionItem({
               {item.error_message && (
                 <p className="text-xs text-muted-foreground mt-0.5 truncate">
                   {item.error_message}
-                </p>
-              )}
-              {isConfigError && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  {hasAudio ? (
-                    <>
-                      <button
-                        onClick={() => onOpenSettings?.()}
-                        className="text-primary hover:underline cursor-pointer"
-                      >
-                        {t("controlPanel.history.failedCtaSettings")}
-                      </button>{" "}
-                      {t("controlPanel.history.failedCtaAndRetry")}
-                    </>
-                  ) : (
-                    <button
-                      onClick={() => onOpenSettings?.()}
-                      className="text-primary hover:underline cursor-pointer"
-                    >
-                      {t("controlPanel.history.failedCtaSettingsOnly")}
-                    </button>
-                  )}
-                </p>
-              )}
-              {isLimitError && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  {t("controlPanel.history.failedLimitReached")}
-                </p>
-              )}
-              {isOfflineError && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  {t("controlPanel.history.failedOffline")}
                 </p>
               )}
             </div>

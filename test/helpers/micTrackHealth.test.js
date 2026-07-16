@@ -26,26 +26,26 @@ class FakeTrack extends EventTarget {
 }
 
 test("resolves false immediately for an ended track", async () => {
-  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.js");
+  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.mjs");
   const track = new FakeTrack({ readyState: "ended" });
   assert.equal(await waitForTrackReady(track, 600), false);
   assert.equal(track._listenerCount, 0);
 });
 
 test("resolves false immediately for a null track", async () => {
-  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.js");
+  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.mjs");
   assert.equal(await waitForTrackReady(null, 600), false);
 });
 
 test("resolves true immediately for an unmuted live track", async () => {
-  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.js");
+  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.mjs");
   const track = new FakeTrack({ muted: false });
   assert.equal(await waitForTrackReady(track, 600), true);
   assert.equal(track._listenerCount, 0);
 });
 
 test("resolves true when a muted track fires unmute, with no listener leak", async () => {
-  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.js");
+  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.mjs");
   const track = new FakeTrack({ muted: true });
   const pending = waitForTrackReady(track, 600);
   track.muted = false;
@@ -55,7 +55,7 @@ test("resolves true when a muted track fires unmute, with no listener leak", asy
 });
 
 test("resolves false when a muted track fires ended, with no listener leak", async () => {
-  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.js");
+  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.mjs");
   const track = new FakeTrack({ muted: true });
   const pending = waitForTrackReady(track, 600);
   track.readyState = "ended";
@@ -65,7 +65,7 @@ test("resolves false when a muted track fires ended, with no listener leak", asy
 });
 
 test("resolves false after timeout when a muted track never changes", async (t) => {
-  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.js");
+  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.mjs");
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const track = new FakeTrack({ muted: true });
   const pending = waitForTrackReady(track, 600);
@@ -75,7 +75,7 @@ test("resolves false after timeout when a muted track never changes", async (t) 
 });
 
 test("resolves true after timeout if the track quietly unmuted without firing", async (t) => {
-  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.js");
+  const { waitForTrackReady } = await import("../../src/helpers/micTrackHealth.mjs");
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const track = new FakeTrack({ muted: true });
   const pending = waitForTrackReady(track, 600);
@@ -114,7 +114,7 @@ function stubGetUserMedia(impl) {
 }
 
 test("reacquireIfDead returns the original stream and never retries a healthy track", async () => {
-  const { reacquireIfDead } = await import("../../src/helpers/micTrackHealth.js");
+  const { reacquireIfDead } = await import("../../src/helpers/micTrackHealth.mjs");
   const stream = new FakeStream(new FakeTrack({ muted: false }));
   let called = false;
   const restore = stubGetUserMedia(async () => {
@@ -131,7 +131,7 @@ test("reacquireIfDead returns the original stream and never retries a healthy tr
 });
 
 test("reacquireIfDead returns the original stream for a trackless stream", async () => {
-  const { reacquireIfDead } = await import("../../src/helpers/micTrackHealth.js");
+  const { reacquireIfDead } = await import("../../src/helpers/micTrackHealth.mjs");
   const stream = new FakeStream(null);
   let called = false;
   const restore = stubGetUserMedia(async () => {
@@ -146,7 +146,7 @@ test("reacquireIfDead returns the original stream for a trackless stream", async
 });
 
 test("reacquireIfDead re-acquires once and stops the dead stream", async () => {
-  const { reacquireIfDead } = await import("../../src/helpers/micTrackHealth.js");
+  const { reacquireIfDead } = await import("../../src/helpers/micTrackHealth.mjs");
   const deadTrack = new FakeTrack({ readyState: "ended" });
   deadTrack.stop = () => {
     deadTrack._stopped = true;
@@ -173,7 +173,7 @@ test("reacquireIfDead re-acquires once and stops the dead stream", async () => {
 });
 
 test("reacquireIfDead falls back to the original stream when the retry fails", async () => {
-  const { reacquireIfDead } = await import("../../src/helpers/micTrackHealth.js");
+  const { reacquireIfDead } = await import("../../src/helpers/micTrackHealth.mjs");
   const deadTrack = new FakeTrack({ readyState: "ended" });
   deadTrack.stop = () => {};
   const stream = new FakeStream(deadTrack);

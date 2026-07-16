@@ -23,14 +23,3 @@ test("sanitizeWhisperVadConfig applies defaults and clamps invalid values", asyn
     samplesOverlap: 0,
   });
 });
-
-test("resolveContextSileroEnabled prefers context value then falls back to true", async () => {
-  const { resolveContextSileroEnabled } = await import("../../src/helpers/whisperVadConfig.js");
-
-  assert.equal(resolveContextSileroEnabled({ dictationSileroEnabled: false }, "dictation"), false);
-  assert.equal(
-    resolveContextSileroEnabled({ noteRecordingSileroEnabled: true }, "noteRecording"),
-    true
-  );
-  assert.equal(resolveContextSileroEnabled({}, "meeting"), true);
-});

@@ -5,13 +5,13 @@ import {
   createLocalSpeechGateState,
   getLocalSpeechGateDecision,
   recordLocalSpeechWindow,
-} from "./localSpeechGate";
-import { reacquireIfDead } from "./micTrackHealth";
-import { isStaleDeviceError } from "./staleMicDevice";
-import { shouldSaveDiscardedRecording } from "./discardedRecording";
+} from "./localSpeechGate.mjs";
+import { reacquireIfDead } from "./micTrackHealth.mjs";
+import { isStaleDeviceError } from "./staleMicDevice.mjs";
+import { shouldSaveDiscardedRecording } from "./discardedRecording.mjs";
 import { getSettings } from "../stores/settingsStore";
-import { evaluateFinishedRecording } from "./recordingValidation";
-import { matchesDictionaryPrompt } from "../utils/dictionaryEchoFilter.js";
+import { evaluateFinishedRecording } from "./recordingValidation.mjs";
+import { matchesDictionaryPrompt } from "../utils/dictionaryEchoFilter.mjs";
 import { getDictionaryHintWords } from "../utils/snippets";
 
 // Capture PCM at whisper.cpp's native input format so no per-dictation
@@ -551,7 +551,6 @@ registerProcessor("pcm-capture-processor", PCMCaptureProcessor);
           title: "Transcription Error",
           description: `Transcription failed: ${error.message}`,
           code: error.code,
-          messageKey: error.messageKey,
         });
 
         // Save failed transcription with audio so the user can retry later
@@ -647,7 +646,7 @@ registerProcessor("pcm-capture-processor", PCMCaptureProcessor);
     }
   }
 
-  async saveTranscription(text, rawText = null, { clientTranscriptionId } = {}) {
+  async saveTranscription(text, rawText = null) {
     if (!getSettings().dataRetentionEnabled) {
       logger.debug("Skipping transcription save — data retention disabled", {}, "audio");
       this.lastAudioBlob = null;
@@ -656,9 +655,7 @@ registerProcessor("pcm-capture-processor", PCMCaptureProcessor);
     }
 
     try {
-      const result = await window.electronAPI.saveTranscription(text, rawText, {
-        clientTranscriptionId,
-      });
+      const result = await window.electronAPI.saveTranscription(text, rawText);
 
       // Save audio if we have a captured blob and the transcription was saved successfully
       if (result?.id && this.lastAudioBlob) {

@@ -12,8 +12,8 @@ test("İ trigger matches every casing the transcript may use", () => {
   const snippets = [{ trigger: "İmza", replacement: "Best regards,\nUmut" }];
   for (const spoken of ["imza", "İmza", "İMZA", "Imza"]) {
     assert.equal(
-      expandSnippets(`Meeting is over. ${spoken} please.`, snippets),
-      "Meeting is over. Best regards,\nUmut please.",
+      expandSnippets(`The draft is ready. ${spoken} please.`, snippets),
+      "The draft is ready. Best regards,\nUmut please.",
       `expected "${spoken}" to expand`
     );
   }
