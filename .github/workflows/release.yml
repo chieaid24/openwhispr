@@ -43,6 +43,18 @@ jobs:
       - name: Run quality checks
         run: npm run quality-check
 
+      # Assets upload straight to the draft release from each build job;
+      # run artifacts count against the account storage quota, releases don't.
+      - name: Create or reuse draft release
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = "true"
+          else
+            gh release create "$RELEASE_TAG" --draft --verify-tag --title "$RELEASE_TAG"
+          fi
 
   build-windows:
     needs: preflight
@@ -99,13 +111,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
 
-      - name: Upload Windows release artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-windows-x64
-          path: dist/*.exe
-          if-no-files-found: error
-          compression-level: 0
+      - name: Upload Windows assets to draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+        run: gh release upload "$RELEASE_TAG" dist/*.exe --clobber
 
   build-macos:
     needs: preflight
@@ -172,15 +182,10 @@ jobs:
             test -x "$APP_PATH/Contents/Resources/bin/$bin" || { echo "Missing in bundle: $bin"; exit 1; }
           done
 
-      - name: Upload macOS release artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-macos-${{ matrix.arch }}
-          path: |
-            dist/*.dmg
-            dist/*.zip
-          if-no-files-found: error
-          compression-level: 0
+      - name: Upload macOS assets to draft release
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+        run: gh release upload "$RELEASE_TAG" dist/*.dmg dist/*.zip --clobber
 
   publish:
     needs: [build-windows, build-macos]
@@ -188,42 +193,22 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Download release artifacts
-        uses: actions/download-artifact@v4
-        with:
-          pattern: release-*
-          path: downloaded-artifacts
-
-      - name: Merge release artifacts
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
         run: |
           mkdir release-artifacts
-          while IFS= read -r -d '' artifact; do
-            filename="$(basename "$artifact")"
-            if [[ -e "release-artifacts/$filename" ]]; then
-              echo "Duplicate release artifact filename: $filename" >&2
-              exit 1
-            fi
-            cp "$artifact" "release-artifacts/$filename"
-          done < <(find downloaded-artifacts -type f -print0)
+          gh release download "$RELEASE_TAG" --dir release-artifacts --pattern '*'
 
       - name: Generate checksums
         working-directory: release-artifacts
         run: |
+          rm -f SHA256SUMS
           find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' \
             | sort -z \
             | xargs -0 sha256sum > SHA256SUMS
 
-      - name: Create or reuse draft release
+      - name: Upload checksums
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-        run: |
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = "true"
-          else
-            gh release create "$RELEASE_TAG" --draft --verify-tag --title "$RELEASE_TAG"
-          fi
-
-      - name: Upload release artifacts
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
-        run: gh release upload "$RELEASE_TAG" release-artifacts/* --clobber
+        run: gh release upload "$RELEASE_TAG" release-artifacts/SHA256SUMS --clobber
