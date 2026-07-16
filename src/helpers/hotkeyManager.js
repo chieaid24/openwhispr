@@ -277,7 +277,6 @@ class HotkeyManager extends EventEmitter {
         return { success: true, hotkey, accelerator: null };
       }
 
-
       const accelerator = normalizeToAccelerator(hotkey);
       // Pass the triggering hotkey so shared callbacks act on the one that fired.
       const success = globalShortcut.register(accelerator, () => callback(hotkey));

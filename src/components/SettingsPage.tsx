@@ -83,8 +83,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { formatBytes } from "../utils/formatBytes";
 import { useSettingsStore } from "../stores/settingsStore";
 
-export type SettingsSectionType =
-  "general" | "hotkeys" | "speechToText" | "privacyData" | "system";
+export type SettingsSectionType = "general" | "hotkeys" | "speechToText" | "privacyData" | "system";
 
 interface SettingsPageProps {
   activeSection?: SettingsSectionType;
@@ -507,7 +506,9 @@ export default function SettingsPage({
       onConfirm: async () => {
         setIsRemovingModels(true);
         try {
-          const results = await Promise.allSettled([window.electronAPI?.deleteAllWhisperModels?.()]);
+          const results = await Promise.allSettled([
+            window.electronAPI?.deleteAllWhisperModels?.(),
+          ]);
 
           const anyFailed = results.some(
             (r) =>
@@ -909,7 +910,6 @@ export default function SettingsPage({
                 </SettingsPanelRow>
               </SettingsPanel>
             </div>
-
           </div>
         );
 
@@ -1284,7 +1284,10 @@ export default function SettingsPage({
           <SpeechToTextTabs
             renderDictation={() => (
               <div className="space-y-6">
-                <TranscriptionSection whisperModel={whisperModel} setWhisperModel={setWhisperModel} />
+                <TranscriptionSection
+                  whisperModel={whisperModel}
+                  setWhisperModel={setWhisperModel}
+                />
                 {renderWhisperVadSettings()}
               </div>
             )}
