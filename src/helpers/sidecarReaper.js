@@ -4,7 +4,6 @@ const sidecarPidFile = require("./sidecarPidFile");
 
 const EXPECTED_BINARY_FRAGMENTS = {
   whisper: "whisper-server",
-  llama: "llama-server",
   qdrant: "qdrant",
 };
 

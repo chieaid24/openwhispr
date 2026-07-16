@@ -93,7 +93,6 @@
       "filter": [
         "whisper-cpp-*",
         "whisper-server-*",
-        "llama-server-*",
         "macos-globe-listener",
         "macos-fast-paste",
         "macos-text-monitor",

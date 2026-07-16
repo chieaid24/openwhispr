@@ -648,10 +648,6 @@ declare global {
       syncStartupPreferences: (prefs: {
         useLocalWhisper: boolean;
         model?: string;
-        cleanupProvider: string;
-        cleanupModel?: string;
-        dictationAgentProvider: string;
-        dictationAgentModel?: string;
       }) => Promise<void>;
 
       // Clipboard operations

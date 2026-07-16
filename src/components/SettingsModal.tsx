@@ -1,33 +1,19 @@
 import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sliders, Mic, Brain, Wrench, Keyboard, Shield } from "lucide-react";
+import { Sliders, Mic, Wrench, Keyboard, Shield } from "lucide-react";
 import SidebarModal, { type SidebarItem } from "./ui/SidebarModal";
 import SettingsPage, { SettingsSectionType } from "./SettingsPage";
 
 export type { SettingsSectionType };
 
-// The old AI Models sidebar had four items (transcription, meetings,
-// intelligence, agentMode) — they now collapse into two: speechToText + llms.
-// Legacy deep-links land on the matching sub-tab via LEGACY_SUB_TAB.
+// Legacy deep-link section names map onto the surviving sections.
 const SECTION_ALIASES: Record<string, SettingsSectionType> = {
-  aiModels: "llms",
-  agentConfig: "llms",
-  agentMode: "llms",
-  intelligence: "llms",
-  meetings: "llms",
-  prompts: "llms",
   transcription: "speechToText",
+  aiModels: "speechToText",
   softwareUpdates: "system",
   privacy: "privacyData",
   permissions: "privacyData",
   developer: "system",
-};
-
-const LEGACY_SUB_TAB: Record<string, string> = {
-  transcription: "dictation",
-  intelligence: "dictationCleanup",
-  aiModels: "dictationCleanup",
-  prompts: "dictationCleanup",
 };
 
 interface SettingsModalProps {
@@ -62,13 +48,6 @@ export default function SettingsModal({ open, onOpenChange, initialSection }: Se
         group: t("settingsModal.groups.aiModels"),
       },
       {
-        id: "llms",
-        label: t("settingsModal.sections.llms.label"),
-        icon: Brain,
-        description: t("settingsModal.sections.llms.description"),
-        group: t("settingsModal.groups.aiModels"),
-      },
-      {
         id: "privacyData",
         label: t("settingsModal.sections.privacyData.label"),
         icon: Shield,
@@ -90,7 +69,6 @@ export default function SettingsModal({ open, onOpenChange, initialSection }: Se
     "general",
     "hotkeys",
     "speechToText",
-    "llms",
     "privacyData",
     "system",
   ];
@@ -104,23 +82,17 @@ export default function SettingsModal({ open, onOpenChange, initialSection }: Se
   const [activeSection, setActiveSection] = React.useState<SettingsSectionType>(() =>
     resolveSection(initialSection)
   );
-  const [initialSubTab, setInitialSubTab] = useState<string | undefined>(() =>
-    initialSection ? LEGACY_SUB_TAB[initialSection] : undefined
-  );
   const [prevOpen, setPrevOpen] = useState(open);
 
   if (open && !prevOpen && initialSection) {
     setPrevOpen(open);
     setActiveSection(resolveSection(initialSection));
-    setInitialSubTab(LEGACY_SUB_TAB[initialSection]);
   } else if (open !== prevOpen) {
     setPrevOpen(open);
-    if (!open) setInitialSubTab(undefined);
   }
 
   const handleSectionChange = (section: SettingsSectionType) => {
     setActiveSection(section);
-    setInitialSubTab(undefined);
   };
 
   return (
@@ -132,11 +104,7 @@ export default function SettingsModal({ open, onOpenChange, initialSection }: Se
       activeSection={activeSection}
       onSectionChange={handleSectionChange}
     >
-      <SettingsPage
-        activeSection={activeSection}
-        onNavigateToSection={handleSectionChange}
-        initialSubTab={initialSubTab}
-      />
+      <SettingsPage activeSection={activeSection} onNavigateToSection={handleSectionChange} />
     </SidebarModal>
   );
 }
