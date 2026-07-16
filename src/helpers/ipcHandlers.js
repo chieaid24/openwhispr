@@ -543,53 +543,6 @@ class IPCHandlers {
       }
     });
 
-    ipcMain.handle("select-audio-file", async () => {
-      const { dialog } = require("electron");
-      const result = await dialog.showOpenDialog({
-        properties: ["openFile"],
-        filters: [
-          {
-            name: "Audio Files",
-            extensions: ["mp3", "wav", "m4a", "webm", "ogg", "oga", "flac", "aac"],
-          },
-        ],
-      });
-      if (result.canceled || !result.filePaths.length) {
-        return { canceled: true };
-      }
-      return { canceled: false, filePath: result.filePaths[0] };
-    });
-
-    ipcMain.handle("get-file-size", async (_event, filePath) => {
-      const fs = require("fs");
-      try {
-        const stats = fs.statSync(filePath);
-        return stats.size;
-      } catch {
-        return 0;
-      }
-    });
-
-    ipcMain.handle("transcribe-audio-file", async (event, filePath, options = {}) => {
-      const fs = require("fs");
-      try {
-        const audioBuffer = fs.readFileSync(filePath);
-        if (options.provider === "nvidia") {
-          const result = await this.parakeetManager.transcribeLocalParakeet(audioBuffer, options);
-          return result;
-        }
-        const vadOptions = this._resolveWhisperVadOptions("noteRecording");
-        const result = await this.whisperManager.transcribeLocalWhisper(audioBuffer, {
-          ...options,
-          ...vadOptions,
-        });
-        return result;
-      } catch (error) {
-        debugLogger.error("Audio file transcription error", { error: error.message });
-        return { success: false, error: error.message };
-      }
-    });
-
     ipcMain.handle("paste-text", async (event, text, options) => {
       const mainWindow = this.windowManager?.mainWindow;
       const targetPid = this.textEditMonitor?.lastTargetPid || null;

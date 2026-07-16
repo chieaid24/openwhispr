@@ -27,7 +27,6 @@ const platform = getCachedPlatform();
 
 const SettingsModal = React.lazy(() => import("./SettingsModal"));
 const DictionaryView = React.lazy(() => import("./DictionaryView"));
-const UploadAudioView = React.lazy(() => import("./UploadAudioView"));
 const CommandSearch = React.lazy(() => import("./CommandSearch"));
 
 interface ControlPanelProps {
@@ -466,11 +465,6 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
             {activeView === "dictionary" && (
               <Suspense fallback={null}>
                 <DictionaryView />
-              </Suspense>
-            )}
-            {activeView === "upload" && (
-              <Suspense fallback={null}>
-                <UploadAudioView />
               </Suspense>
             )}
           </div>

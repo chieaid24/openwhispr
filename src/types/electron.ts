@@ -693,18 +693,6 @@ declare global {
       onActionUpdated?: (callback: (action: ActionItem) => void) => () => void;
       onActionDeleted?: (callback: (payload: { id: number }) => void) => () => void;
 
-      // Audio file operations
-      selectAudioFile: () => Promise<{ canceled: boolean; filePath?: string }>;
-      getFileSize?: (filePath: string) => Promise<number>;
-      transcribeAudioFile: (
-        filePath: string,
-        options?: {
-          provider?: "whisper" | "nvidia";
-          model?: string;
-          language?: string;
-          [key: string]: unknown;
-        }
-      ) => Promise<{ success: boolean; text?: string; error?: string }>;
       getPathForFile: (file: File) => string;
 
       // Note event listeners
@@ -1291,35 +1279,6 @@ declare global {
         data?: unknown;
         error?: string;
         code?: string;
-      }>;
-
-      // Cloud audio file transcription
-      transcribeAudioFileCloud?: (filePath: string) => Promise<{
-        success: boolean;
-        text?: string;
-        warning?: string;
-        error?: string;
-        code?: string;
-      }>;
-
-      onUploadTranscriptionProgress?: (
-        callback: (data: { stage: string; chunksTotal: number; chunksCompleted: number }) => void
-      ) => () => void;
-
-      // BYOK audio file transcription
-      transcribeAudioFileByok?: (options: {
-        filePath: string;
-        apiKey: string;
-        baseUrl: string;
-        model: string;
-        provider?: string;
-        language?: string;
-        environment?: string;
-        tenant?: string;
-      }) => Promise<{
-        success: boolean;
-        text?: string;
-        error?: string;
       }>;
 
       // Usage limit events

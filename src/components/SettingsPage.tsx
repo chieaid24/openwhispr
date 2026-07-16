@@ -73,7 +73,6 @@ import LinuxPttSetupInfo from "./ui/LinuxPttSetupInfo";
 import { Toggle } from "./ui/toggle";
 import DeveloperSection from "./DeveloperSection";
 import InferenceConfigEditor from "./settings/InferenceConfigEditor";
-import { UploadTranscriptionPanel } from "./settings/UploadSettings";
 import LanguageSelector from "./ui/LanguageSelector";
 import { Skeleton } from "./ui/skeleton";
 import { Progress } from "./ui/progress";
@@ -280,10 +279,8 @@ function AiModelsSection({ useCleanupModel, setUseCleanupModel, toast }: AiModel
   );
 }
 
-type SpeechTab = "dictation" | "upload";
 type LlmTab = "dictationCleanup";
 
-const SPEECH_TABS: SpeechTab[] = ["dictation", "upload"];
 const LLM_TABS: LlmTab[] = ["dictationCleanup"];
 
 function useSubTab<T extends string>(storageKey: string, options: readonly T[], initial?: T) {
@@ -322,22 +319,8 @@ function TabPanel({ active, children }: { active: boolean; children: React.React
   return <div className={active ? undefined : "hidden"}>{children}</div>;
 }
 
-function SpeechToTextTabs({
-  initialTab,
-  renderDictation,
-  renderUpload,
-}: {
-  initialTab?: SpeechTab;
-  renderDictation: () => React.ReactNode;
-  renderUpload: () => React.ReactNode;
-}) {
+function SpeechToTextTabs({ renderDictation }: { renderDictation: () => React.ReactNode }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useSubTab<SpeechTab>("settings.speechToTextTab", SPEECH_TABS, initialTab);
-
-  const subTabs = [
-    { id: "dictation", name: t("settingsPage.speechToText.tabs.dictation") },
-    { id: "upload", name: t("settingsPage.speechToText.tabs.upload") },
-  ];
 
   return (
     <div className="space-y-4">
@@ -345,22 +328,7 @@ function SpeechToTextTabs({
         title={t("settingsPage.speechToText.title")}
         description={t("settingsPage.speechToText.description")}
       />
-      <ProviderTabs
-        providers={subTabs}
-        selectedId={tab}
-        onSelect={(id) => setTab(id as SpeechTab)}
-        renderIcon={(id) =>
-          id === "dictation" ? (
-            <Mic className="w-3.5 h-3.5" />
-          ) : id === "upload" ? (
-            <Upload className="w-3.5 h-3.5" />
-          ) : (
-            <FileAudio className="w-3.5 h-3.5" />
-          )
-        }
-      />
-      <TabPanel active={tab === "dictation"}>{renderDictation()}</TabPanel>
-      <TabPanel active={tab === "upload"}>{renderUpload()}</TabPanel>
+      {renderDictation()}
     </div>
   );
 }
@@ -2193,11 +2161,6 @@ EOF`,
       {hasMountedSpeechToText && (
         <TabPanel active={activeSection === "speechToText"}>
           <SpeechToTextTabs
-            initialTab={
-              activeSection === "speechToText"
-                ? (initialSubTab as SpeechTab | undefined)
-                : undefined
-            }
             renderDictation={() => (
               <div className="space-y-6">
                 <TranscriptionSection
@@ -2211,11 +2174,6 @@ EOF`,
                   setShowTranscriptionPreview={setShowTranscriptionPreview}
                 />
                 {localTranscriptionProvider !== "nvidia" && renderWhisperVadSettings()}
-              </div>
-            )}
-            renderUpload={() => (
-              <div className="space-y-6">
-                <UploadTranscriptionPanel />
               </div>
             )}
           />
