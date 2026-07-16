@@ -931,9 +931,6 @@ function performSyncTeardown() {
     clearTimeout(wakeRewarmTimer);
     wakeRewarmTimer = null;
   }
-  if (windowManager && isLiveWindow(windowManager.transcriptionPreviewWindow)) {
-    windowManager.transcriptionPreviewWindow.destroy();
-  }
   if (hotkeyManager) {
     hotkeyManager.unregisterAll();
   } else {

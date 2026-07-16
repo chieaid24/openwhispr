@@ -170,8 +170,6 @@ interface TranscriptionSectionProps {
   setWhisperModel: (model: string) => void;
   parakeetModel: string;
   setParakeetModel: (model: string) => void;
-  showTranscriptionPreview: boolean;
-  setShowTranscriptionPreview: (value: boolean) => void;
 }
 
 function TranscriptionSection({
@@ -181,8 +179,6 @@ function TranscriptionSection({
   setWhisperModel,
   parakeetModel,
   setParakeetModel,
-  showTranscriptionPreview,
-  setShowTranscriptionPreview,
 }: TranscriptionSectionProps) {
   const { t } = useTranslation();
 
@@ -209,16 +205,6 @@ function TranscriptionSection({
         mode="local"
         variant="settings"
       />
-      <SettingsPanel>
-        <SettingsPanelRow>
-          <SettingsRow
-            label={t("settingsPage.transcription.transcriptionPreview")}
-            description={t("settingsPage.transcription.transcriptionPreviewDescription")}
-          >
-            <Toggle checked={showTranscriptionPreview} onChange={setShowTranscriptionPreview} />
-          </SettingsRow>
-        </SettingsPanelRow>
-      </SettingsPanel>
       <GpuDeviceSelector purpose="transcription" />
     </div>
   );
@@ -477,8 +463,6 @@ export default function SettingsPage({
     setAudioCuesEnabled,
     pauseMediaOnDictation,
     setPauseMediaOnDictation,
-    showTranscriptionPreview,
-    setShowTranscriptionPreview,
     autoPasteEnabled,
     setAutoPasteEnabled,
     keepTranscriptionInClipboard,
@@ -2170,8 +2154,6 @@ EOF`,
                   setWhisperModel={setWhisperModel}
                   parakeetModel={parakeetModel}
                   setParakeetModel={setParakeetModel}
-                  showTranscriptionPreview={showTranscriptionPreview}
-                  setShowTranscriptionPreview={setShowTranscriptionPreview}
                 />
                 {localTranscriptionProvider !== "nvidia" && renderWhisperVadSettings()}
               </div>

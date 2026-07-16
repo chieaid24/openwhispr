@@ -26,7 +26,6 @@ export interface TranscriptionSettings {
   customDictionary: string[];
   snippets: Snippet[];
   assemblyAiStreaming: boolean;
-  showTranscriptionPreview: boolean;
 }
 
 export interface CleanupSettings {
@@ -321,8 +320,6 @@ function useSettingsInternal() {
     setSelectedMicDeviceId: store.setSelectedMicDeviceId,
     autoLearnCorrections,
     setAutoLearnCorrections,
-    showTranscriptionPreview: store.showTranscriptionPreview,
-    setShowTranscriptionPreview: store.setShowTranscriptionPreview,
     autoPasteEnabled: store.autoPasteEnabled,
     setAutoPasteEnabled: store.setAutoPasteEnabled,
     keepTranscriptionInClipboard: store.keepTranscriptionInClipboard,
