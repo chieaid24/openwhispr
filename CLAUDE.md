@@ -4,7 +4,7 @@ This document describes the architecture of this stripped-down private copy of O
 
 ## Project Overview
 
-A local-only desktop dictation app: press a hotkey, speak, and the transcript is pasted into the focused application. All speech-to-text and optional LLM cleanup run on-device. There is no cloud, no account, and no telemetry backend.
+A local-only desktop dictation app for Windows and macOS: press a hotkey, speak, and the transcript is pasted into the focused application. Speech-to-text runs on-device via whisper.cpp. There is no cloud, no account, no telemetry backend, and no LLM cleanup.
 
 ## Private Copy Configuration
 
@@ -13,28 +13,34 @@ This repository (chieaid24/openwhispr) is a standalone private copy of upstream 
 - **Unsigned builds**: macOS `identity` is null and `notarize` is false in `electron-builder.json`; Windows `azureSignOptions` removed. To install a macOS build, right-click > Open once, or run `xattr -cr /Applications/OpenWhispr.app`. Windows SmartScreen shows an unknown-publisher warning once.
 - **Auto-update removed entirely** (2026-07): `src/updater.js`, `electron-updater`, update UI/notifications all deleted. Install new versions manually from this repo's Releases page.
 - **CI**: only `release.yml` triggers automatically, on `v*.*.*` tag push. `tests.yml`, `lockfile-lint.yml`, and helper-binary build workflows are `workflow_dispatch` only.
-- **Releasing**: bump the package and lockfile version, tag `v<version>`, and push the tag. Preflight checks gate platform builds, one publish job uploads the artifact set and checksums to a draft release, and a maintainer publishes that draft.
-- **Helper binaries come from upstream**: download scripts fetch prebuilt binaries (whisper.cpp, llama-server, sherpa-onnx, key listeners, fast-paste, text-monitor, nircmd) from upstream's public releases.
+- **Releasing**: bump the package and lockfile version, tag `v<version>`, and push the tag. Preflight checks gate platform builds (Windows x64, macOS x64/arm64), one publish job uploads the artifact set and checksums to a draft release, and a maintainer publishes that draft.
+- **Helper binaries come from upstream**: download scripts fetch prebuilt binaries (whisper.cpp, windows key listener, fast-paste, text-monitor, nircmd) from upstream's public releases.
 - **Dependabot disabled**.
 
 ## Feature Scope (post-strip)
 
-The 2026-07 refactor (`strip-to-dictation`) removed everything not needed for local dictation. If you find dead code referencing a feature below, deleting it is correct.
+The 2026-07 refactors (`strip-to-dictation`, then `strip-for-speed`) removed everything not needed for this user's local dictation setup: whisper.cpp on Windows (CUDA) and macOS. If you find dead code referencing a feature below, deleting it is correct.
 
-**Kept**: dictation overlay + control panel, general/hotkeys/speech-to-text/LLM/privacy/system settings, local STT via whisper.cpp and NVIDIA Parakeet (sherpa-onnx), local llama.cpp transcript cleanup, custom dictionary + snippets, transcription history (SQLite), upload-audio transcription (local), transcription preview overlay, GPU acceleration (CUDA whisper, Vulkan llama), i18n (10 languages), tray, media pause on dictation. (Updater and support links removed in the offline-only pass.)
+**Kept**: dictation overlay + control panel, general/hotkeys/speech-to-text/privacy/system settings, local STT via whisper.cpp (with optional CUDA whisper-server), custom dictionary + snippets + auto-learned corrections, transcription history (SQLite) with retained audio and retry, whisper VAD (Silero) config, tray, English UI.
 
-**Offline guarantee** (2026-07 `offline-only` pass): after models/binaries are downloaded, the app makes no network connections. Removed: auto-updater (electron-updater), support links/menu "Learn More", usage-analytics toggle (sender was already gone), meeting/calendar/update notification prefs. Remaining outbound code is strictly user-initiated downloads: whisper/Parakeet/GGUF/VAD models (HuggingFace, GitHub releases) and optional CUDA-whisper / Vulkan-llama binaries (GitHub API).
+**Stripped in `strip-for-speed`** (2026-07): NVIDIA Parakeet / sherpa-onnx engine, llama.cpp transcript cleanup (llama-server, Vulkan, GGUF model management, reasoning/prompt config), all remaining dead cloud/streaming/BYOK code paths and their settings-store state, encrypted secret storage (no API keys remain), Linux support (key listener, GNOME/KDE/Hyprland Wayland shortcut integrations, ydotool/XTest paste, AppImage/deb/rpm/flatpak targets, XWayland launcher), non-English locales (9 languages), upload-audio transcription view, live transcription preview overlay, media pause on dictation, and ~280 dead preload APIs.
 
-**Default hotkey**: RightAlt on Windows/Linux, RightCommand on macOS (key right of the spacebar); Wayland Linux falls back to F8 (compositor keybinding APIs cannot bind a bare modifier). Defined in `src/helpers/hotkeyManager.js` (DEFAULT_HOTKEY, getEffectiveDefaultHotkey) and `src/utils/hotkeys.ts` (getDefaultHotkey).
+**Stripped earlier** (`strip-to-dictation`): all cloud STT and LLM providers, OpenWhispr cloud + auth/accounts/workspaces/billing/referrals, cloud sync, notes, chat agent + voice-agent hotkey, meetings, onboarding wizard, OAuth deep links, CLI bridge, realtime streaming STT, auto-updater, usage analytics.
 
-**Stripped**: all cloud STT and LLM providers (OpenAI/Anthropic/Gemini/Groq/xAI/Mistral/Corti/Tinfoil/Azure/Bedrock/Vertex/OpenRouter/LAN/self-hosted), OpenWhispr cloud + auth/accounts/workspaces/billing/referrals, cloud sync, notes (tiptap editor, folders, Qdrant vector search, ONNX embeddings, markdown mirror), chat agent + agent tools + voice-agent hotkey, meetings (detection, system-audio capture, AEC, diarization/speaker ID, Google Calendar), onboarding wizard, OAuth deep links/protocol handler, CLI bridge, post-migration flow, realtime streaming STT.
+**Offline guarantee**: after the Whisper model and optional CUDA binary are downloaded, the app makes no network connections. Remaining outbound code is strictly user-initiated downloads: whisper GGML models (HuggingFace) and the CUDA whisper-server binary (GitHub API).
 
-Notes for maintainers of the strip:
+**Default hotkey**: RightAlt on Windows, RightCommand on macOS (key right of the spacebar). Defined in `src/helpers/hotkeyManager.js` (DEFAULT_HOTKEY, getEffectiveDefaultHotkey) and `src/utils/hotkeys.ts` (getDefaultHotkey).
 
-- `src/stores/settingsStore.ts` force-sets `transcriptionMode: "local"`, `cleanupMode: "local"`, `useLocalWhisper: true` so stale localStorage can't re-enable cloud paths.
-- `src/helpers/audioManager.js` still contains dead cloud branches; the modules they imported are stubbed (`src/lib/auth.ts`, `src/helpers/transcriptionAuth.js`, `src/helpers/selfHostedTranscription.js`, `src/services/SyncService.js`). Removing those branches is a pass-2 cleanup.
-- `preload.js` still exposes some APIs whose main-process handlers were removed; no renderer code calls them.
-- Unused i18n keys for removed features remain in `src/locales/*` (harmless).
+## Dictation Latency Design
+
+The hotkey-to-paste path avoids per-dictation process spawns and file I/O:
+
+1. `whisper-server` is pre-warmed at startup (`whisperManager.initializeAtStartup`) and kept resident, so the model is already loaded when dictation stops.
+2. The renderer captures microphone audio through an AudioWorklet on a 16 kHz AudioContext, producing 16-bit mono PCM — exactly what whisper.cpp requires. On stop it wraps the samples in a WAV header (`buildWavBuffer` in `src/helpers/audioManager.js`) and sends the buffer over IPC.
+3. `whisperServer.transcribe` detects canonical 16 kHz mono WAV (`isWav16kMono16bit`) and posts it directly to the resident server. FFmpeg only runs as a fallback for retrying legacy stored audio in other formats.
+4. A wake-from-sleep re-warm reloads the CUDA server because sleep evicts the model from VRAM (see #766).
+
+Keep these properties when changing the audio path; anything that reintroduces a per-dictation ffmpeg spawn or temp-file round trip is a regression.
 
 ## Architecture
 
@@ -43,61 +49,52 @@ Notes for maintainers of the strip:
 - **Frontend**: React 19, TypeScript, Tailwind CSS v4, Vite
 - **Desktop**: Electron 41, context isolation
 - **Database**: better-sqlite3 (transcription history, dictionary, snippets)
-- **STT**: whisper.cpp + NVIDIA Parakeet (sherpa-onnx), both local
-- **Cleanup LLM**: llama.cpp (`llama-server`, OpenAI-compatible local endpoint), GGUF models
-- **Audio**: FFmpeg via ffmpeg-static
+- **STT**: whisper.cpp (`whisper-server`), local only, optional CUDA binary
+- **Audio**: FFmpeg via ffmpeg-static (legacy-audio retry conversion only)
 - **Node.js**: 24 (pinned in `.nvmrc`; never regenerate `package-lock.json` with another major)
 
 ### Windows
 
 - Main window: dictation overlay (draggable, always on top)
-- Control panel: history / upload / dictionary+snippets views + settings modal (general, hotkeys, speechToText, llms, privacyData, system)
-- Transcription preview overlay (optional live preview while dictating)
+- Control panel: history / dictionary+snippets views + settings modal (general, hotkeys, speechToText, privacyData, system)
 
 ### Key Main-Process Modules (src/helpers/)
 
 - `ipcHandlers.js` - all IPC registration
 - `windowManager.js`, `windowConfig.js`, `tray.js`, `menuManager.js`
-- `hotkeyManager.js` - dictation hotkey slot; GNOME/Hyprland/KDE Wayland integrations (`gnomeShortcut.js`, `hyprlandShortcut.js`, `kdeShortcut.js`)
-- `globeKeyManager.js` (macOS Fn/Globe), `windowsKeyManager.js`, `linuxKeyManager.js` (push-to-talk via native key listeners)
+- `hotkeyManager.js` - dictation hotkey slot (globalShortcut + native listeners)
+- `globeKeyManager.js` (macOS Fn/Globe + right-side modifiers + mouse buttons), `windowsKeyManager.js` (push-to-talk via native key listener)
 - `whisper.js`, `whisperServer.js`, `whisperCudaManager.js`, `whisperVadConfig.js` - whisper.cpp engine + VAD
-- `parakeet.js`, `parakeetServer.js`, `parakeetWsServer.js` - Parakeet engine
-- `modelManagerBridge.js`, `llamaServer.js`, `llamaVulkanManager.js`, `llamaCppInstaller.js` - local LLM lifecycle
 - `database.js` - SQLite (transcriptions, dictionary, snippets)
 - `audioStorage.js` - retained dictation audio for retry
-- `clipboard.js` - cross-platform paste (AppleScript / SendKeys+nircmd / XTest+xdotool/wtype/ydotool)
-- `textEditMonitor.js` + `smartSpacing.js` - target-field awareness and spacing on paste
-- `environment.js`, `secretCrypto.js` - settings persistence (`.env` + safeStorage secrets)
-- `mediaPlayer.js` - pause/resume media during dictation
-- `sidecarRegistry.js`, `sidecarReaper.js`, `sidecarPidFile.js` - sidecar process lifecycle (whisper, parakeet, llama)
-- `i18nMain.js`, `debugLogger.js`, `devServerManager.js`
+- `clipboard.js` - paste (AppleScript/CGEvent on macOS, SendInput/nircmd/SendKeys on Windows)
+- `textEditMonitor.js` + `smartSpacing.js` - target-field awareness, spacing, auto-learned corrections
+- `environment.js` - settings persistence (userData `.env`)
+- `sidecarRegistry.js`, `sidecarReaper.js`, `sidecarPidFile.js` - whisper-server process lifecycle
+- `i18nMain.js` (English-only), `debugLogger.js`, `devServerManager.js`
 
 ### Renderer (src/)
 
 - `App.jsx` - dictation overlay; `AppRouter.jsx` routes overlay vs control panel by URL query
-- `components/ControlPanel.tsx` + `ControlPanelSidebar.tsx` - home (history) / upload / dictionary views
-- `components/SettingsModal.tsx` + `SettingsPage.tsx` - six settings sections
-- `components/UploadAudioView.tsx` - local file transcription, saves to history
-- `components/DictionaryView.tsx`, `SnippetsView.tsx`
-- `hooks/useAudioRecording.js` - MediaRecorder pipeline
-- `helpers/audioManager.js` (renderer) - recording/transcription orchestration
-- `services/ReasoningService.ts` - local-only cleanup routing via `services/ai/inferenceProviders/local.ts` (IPC `process-local-reasoning`)
-- `stores/settingsStore.ts`, `stores/transcriptionStore.ts`
-- `models/modelRegistryData.json` - whisper + parakeet + local GGUF model catalog (cloud lists emptied)
+- `components/ControlPanel.tsx` + `ControlPanelSidebar.tsx` - home (history) / dictionary views
+- `components/SettingsModal.tsx` + `SettingsPage.tsx` - five settings sections
+- `components/DictionaryView.tsx`, `SnippetsView.tsx`, `TranscriptionModelPicker.tsx` (whisper models + CUDA banner)
+- `hooks/useAudioRecording.js` - recording lifecycle around `helpers/audioManager.js`
+- `helpers/audioManager.js` (renderer) - AudioWorklet PCM capture, speech gate, WAV build, transcription orchestration
+- `stores/settingsStore.ts` (dictation-only state), `stores/transcriptionStore.ts`
+- `models/modelRegistryData.json` - whisper GGML model catalog
 
 ### Dictation Flow
 
-1. Hotkey pressed (tap-to-toggle or push-to-talk) -> MediaRecorder starts
-2. Stop -> audio blob -> IPC -> temp file -> whisper.cpp or Parakeet
-3. Optional: local llama.cpp cleanup (Settings -> LLMs, `useCleanupModel`)
-4. Snippet expansion + dictionary hints applied
-5. Text pasted into the focused app; saved to SQLite history
+1. Hotkey pressed (tap-to-toggle or push-to-talk) -> AudioWorklet PCM capture starts
+2. Stop -> WAV built in renderer -> IPC -> resident whisper-server (`/inference`)
+3. Snippet expansion + dictionary hints applied
+4. Text pasted into the focused app; saved to SQLite history (with audio when retention is on)
 
 ### Model Storage
 
 - Whisper GGML models: `~/.cache/openwhispr/whisper-models/`
-- Parakeet models: `~/.cache/openwhispr/parakeet-models/`
-- GGUF LLM models: managed by `modelManagerBridge.js`
+- CUDA whisper-server binary: `<userData>/bin/`
 - Whisper VAD model bundled via `download-whisper-vad-model.js`
 
 ## Development
@@ -113,11 +110,10 @@ npm run build:renderer && npx electron-builder --dir   # unsigned local pack
 ```
 
 - Tests run through Electron's Node runtime so native modules use the same ABI as the packaged app.
-- i18n: all user-facing strings use react-i18next; add keys to all 10 `src/locales/*/translation.json` files.
-- New IPC channel: register in `src/helpers/ipcHandlers.js` and expose in `preload.js`.
+- User-facing strings use react-i18next with the single English bundle in `src/locales/en/translation.json`.
+- New IPC channel: register in `src/helpers/ipcHandlers.js`, expose in `preload.js`, and regenerate the inventory lists in `test/helpers/ipcChannelInventory.test.js`.
 
 ## Platform Notes
 
 - **macOS**: accessibility permission required for auto-paste; Globe/Fn hotkey support; unsigned builds need right-click > Open once.
-- **Windows**: NSIS installer + portable exe; native push-to-talk via `windows-key-listener.exe`; paste via SendKeys/nircmd.
-- **Linux**: AppImage/deb/rpm/tar.gz; Wayland hotkeys via GNOME/KDE/Hyprland integrations; paste via XTest binary with xdotool/wtype/ydotool fallbacks.
+- **Windows**: NSIS installer + portable exe; native push-to-talk via `windows-key-listener.exe`; paste via fast-paste SendInput with nircmd/SendKeys fallback; CUDA whisper-server downloadable from Settings.
