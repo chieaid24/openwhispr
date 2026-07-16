@@ -1,21 +1,3 @@
-// KDE/GNOME Wayland: self-relaunch with --ozone-platform=x11 to force XWayland.
-// Chromium picks the display backend before JS runs, so appendSwitch is too late.
-if (
-  process.platform === "linux" &&
-  process.env.XDG_SESSION_TYPE === "wayland" &&
-  !process.argv.includes("--ozone-platform=x11")
-) {
-  const desktop = (process.env.XDG_CURRENT_DESKTOP || "").toLowerCase();
-  if (desktop.includes("kde") || /gnome|ubuntu|unity|cosmic/.test(desktop)) {
-    const { spawn } = require("child_process");
-    spawn(process.execPath, [...process.argv.slice(1), "--ozone-platform=x11"], {
-      stdio: "inherit",
-      detached: true,
-    }).unref();
-    process.exit(0);
-  }
-}
-
 const {
   app,
   desktopCapturer,
@@ -96,28 +78,6 @@ require("dotenv").config({
   override: false,
 });
 
-// Fix transparent window flickering on Linux: --enable-transparent-visuals requires
-// the compositor to set up an ARGB visual before any windows are created.
-// --disable-gpu-compositing prevents GPU compositing conflicts with the compositor.
-if (process.platform === "linux") {
-  app.commandLine.appendSwitch("gtk-version", "3");
-  app.commandLine.appendSwitch("enable-transparent-visuals");
-  app.commandLine.appendSwitch("disable-gpu-compositing");
-}
-
-// Wayland: packaged builds use the wrapper script (scripts/afterPack.js) to
-// force --ozone-platform=x11 before Electron starts. appendSwitch below is a
-// best-effort fallback for unpackaged dev mode (may not take effect on E39+).
-if (process.platform === "linux" && process.env.XDG_SESSION_TYPE === "wayland") {
-  app.commandLine.appendSwitch("enable-features", "WaylandWindowDecorations");
-}
-
-// Set desktop filename so Wayland compositors can match windows to the .desktop entry.
-// This allows XDG portals (e.g. PipeWire) to persist permissions across sessions.
-if (process.platform === "linux") {
-  app.setDesktopName("open-whispr.desktop");
-}
-
 // Group all windows under single taskbar entry on Windows
 if (process.platform === "win32") {
   const windowsAppId =
@@ -163,7 +123,6 @@ const TrayManager = require("./src/helpers/tray");
 const IPCHandlers = require("./src/helpers/ipcHandlers");
 const GlobeKeyManager = require("./src/helpers/globeKeyManager");
 const WindowsKeyManager = require("./src/helpers/windowsKeyManager");
-const LinuxKeyManager = require("./src/helpers/linuxKeyManager");
 const TextEditMonitor = require("./src/helpers/textEditMonitor");
 const WhisperCudaManager = require("./src/helpers/whisperCudaManager");
 const { i18nMain, changeLanguage } = require("./src/helpers/i18nMain");
@@ -182,7 +141,6 @@ let whisperManager = null;
 let trayManager = null;
 let globeKeyManager = null;
 let windowsKeyManager = null;
-let linuxKeyManager = null;
 let textEditMonitor = null;
 let whisperCudaManager = null;
 let ipcHandlers = null;
@@ -212,17 +170,6 @@ function setupProductionPath() {
 }
 
 // Phase 1: Initialize managers + IPC handlers before window content loads
-// Best-effort cleanup of the orphaned portal restore-token file older builds wrote. See PR #904.
-const LINUX_RESTORE_TOKEN_FILENAME = ".linux-system-audio-restore-token.json";
-
-function cleanupOrphanedLinuxRestoreToken() {
-  if (process.platform !== "linux") return;
-  try {
-    const fs = require("fs");
-    fs.unlinkSync(path.join(app.getPath("userData"), LINUX_RESTORE_TOKEN_FILENAME));
-  } catch {}
-}
-
 function initializeCoreManagers() {
   setupProductionPath();
 
@@ -244,12 +191,9 @@ function initializeCoreManagers() {
     whisperCudaManager = new WhisperCudaManager();
   }
   windowsKeyManager = new WindowsKeyManager();
-  linuxKeyManager = new LinuxKeyManager();
   textEditMonitor = new TextEditMonitor();
-  cleanupOrphanedLinuxRestoreToken();
   windowManager.textEditMonitor = textEditMonitor;
   windowManager.windowsKeyManager = windowsKeyManager;
-  windowManager.linuxKeyManager = linuxKeyManager;
 
   // IPC handlers must be registered before window content loads
   ipcHandlers = new IPCHandlers({
@@ -259,7 +203,6 @@ function initializeCoreManagers() {
     whisperManager,
     windowManager,
     windowsKeyManager,
-    linuxKeyManager,
     textEditMonitor,
     whisperCudaManager,
     getTrayManager: () => trayManager,
@@ -674,13 +617,12 @@ async function startApp() {
     });
   }
 
-  // Windows and Linux share the same native low-level key listener model: one hook
-  // process per watched key (Electron globalShortcut can't see modifier-only or
-  // right-side-modifier combos), routed to the owning slot here. macOS is handled
-  // separately above via globeKeyManager.
-  if (process.platform === "win32" || process.platform === "linux") {
-    const isWindows = process.platform === "win32";
-    const nativeKeyManager = isWindows ? windowsKeyManager : linuxKeyManager;
+  // Windows uses a native low-level key listener: one hook process per watched
+  // key (Electron globalShortcut can't see modifier-only or right-side-modifier
+  // combos), routed to the owning slot here. macOS is handled separately above
+  // via globeKeyManager.
+  if (process.platform === "win32") {
+    const nativeKeyManager = windowsKeyManager;
     debugLogger.debug("[Push-to-Talk] Native key listener setup starting");
 
     // Dictation supports push-to-talk and needs the overlay window.
@@ -712,7 +654,7 @@ async function startApp() {
 
     nativeKeyManager.on("error", (error) => {
       debugLogger.warn("[Push-to-Talk] Native key listener error", { error: error.message });
-      if (isWindows && isLiveWindow(windowManager.mainWindow)) {
+      if (isLiveWindow(windowManager.mainWindow)) {
         windowManager.mainWindow.webContents.send("windows-ptt-unavailable", {
           reason: "error",
           message: error.message,
@@ -724,7 +666,7 @@ async function startApp() {
       debugLogger.debug(
         "[Push-to-Talk] Native key listener unavailable - falling back to toggle mode"
       );
-      if (isWindows && isLiveWindow(windowManager.mainWindow)) {
+      if (isLiveWindow(windowManager.mainWindow)) {
         windowManager.mainWindow.webContents.send("windows-ptt-unavailable", {
           reason: "binary_not_found",
           message: i18nMain.t("windows.pttUnavailable"),
@@ -735,17 +677,6 @@ async function startApp() {
     nativeKeyManager.on("ready", () => {
       debugLogger.debug("[Push-to-Talk] Native key listener ready and listening");
     });
-
-    if (!isWindows) {
-      nativeKeyManager.on("permission-denied", () => {
-        debugLogger.warn(
-          "[Push-to-Talk] Linux key listener has no permission to access input devices"
-        );
-        if (isLiveWindow(windowManager.mainWindow)) {
-          windowManager.mainWindow.webContents.send("linux-ptt-permission-denied");
-        }
-      });
-    }
 
     const STARTUP_DELAY_MS = 3000;
     setTimeout(() => windowManager.reconcileNativeKeyListeners(), STARTUP_DELAY_MS);
@@ -801,11 +732,7 @@ if (gotSingleInstanceLock) {
   app
     .whenReady()
     .then(() => {
-      // On Linux, --enable-transparent-visuals requires a short delay before creating
-      // windows to allow the compositor to set up the ARGB visual correctly.
-      // Without this delay, transparent windows flicker on both X11 and Wayland.
-      const delay = process.platform === "linux" ? 300 : 0;
-      return new Promise((resolve) => setTimeout(resolve, delay));
+      return Promise.resolve();
     })
     .then(() => {
       if (process.platform === "win32") {
@@ -913,7 +840,6 @@ function performSyncTeardown() {
   }
   if (globeKeyManager) globeKeyManager.stop();
   if (windowsKeyManager) windowsKeyManager.stop();
-  if (linuxKeyManager) linuxKeyManager.stop();
   if (ipcHandlers) ipcHandlers._cleanupTextEditMonitor();
   if (textEditMonitor) textEditMonitor.stopMonitoring();
 }

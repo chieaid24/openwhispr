@@ -222,10 +222,8 @@ export const usePermissions = (
         const result = await window.electronAPI.checkPasteTools();
         setPasteToolsInfo(result);
 
-        // On Windows and Linux with tools available, auto-grant accessibility
+        // On Windows, paste is always available — auto-grant accessibility
         if (result.platform === "win32") {
-          setAccessibilityPermissionGranted(true);
-        } else if (result.platform === "linux" && result.available) {
           setAccessibilityPermissionGranted(true);
         }
         return result;
@@ -259,15 +257,8 @@ export const usePermissions = (
     // On Windows, PowerShell SendKeys is always available
     if (platform === "win32") {
       setAccessibilityPermissionGranted(true);
-      return;
     }
-
-    // On Linux, auto-paste is optional — grant regardless of paste tool availability
-    if (platform === "linux") {
-      await checkPasteToolsAvailability();
-      setAccessibilityPermissionGranted(true);
-    }
-  }, [openSystemSettings, checkPasteToolsAvailability, setAccessibilityPermissionGranted]);
+  }, [openSystemSettings, setAccessibilityPermissionGranted]);
 
   // Check paste tools on mount
   useEffect(() => {

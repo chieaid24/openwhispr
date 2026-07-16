@@ -4,17 +4,12 @@
 // final installer (DMG/NSIS/AppImage) is created. Operates only on the output
 // directory — never touches source node_modules/.
 //
-// 1. Wraps the Linux binary in a shell script that forces XWayland, reads
-//    user flags from ~/.config/open-whispr-flags.conf, and falls back to
-//    --no-sandbox where the Chromium sandbox cannot work (AppImage/tar.gz
-//    on distros that restrict unprivileged user namespaces).
-// 2. Fails the build if required binaries (ffmpeg-static) are missing from
+// 1. Fails the build if required binaries (ffmpeg-static) are missing from
 //    app.asar.unpacked/.
 
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
-const { buildLinuxWrapperScript } = require("./lib/linux-launcher");
 
 // ---------------------------------------------------------------------------
 // macOS resource binary signing
@@ -102,23 +97,6 @@ function registerMacResourceBinariesForSigning(context) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Linux XWayland wrapper
-// ---------------------------------------------------------------------------
-
-function wrapLinuxBinary(context) {
-  if (context.electronPlatformName !== "linux") return;
-
-  const appDir = context.appOutDir;
-  const binaryName = context.packager.executableName;
-  const binaryPath = path.join(appDir, binaryName);
-  const realBinaryPath = path.join(appDir, binaryName + "-app");
-
-  fs.renameSync(binaryPath, realBinaryPath);
-
-  fs.writeFileSync(binaryPath, buildLinuxWrapperScript(binaryName), { mode: 0o755 });
-}
-
 function verifyUnpackedBinaries(context) {
   const unpackedDir = path.join(resolveResourcesDir(context), "app.asar.unpacked");
   const unpackedModulesDir = path.join(unpackedDir, "node_modules");
@@ -144,7 +122,6 @@ function verifyUnpackedBinaries(context) {
 // ---------------------------------------------------------------------------
 
 exports.default = async function (context) {
-  wrapLinuxBinary(context);
   verifyUnpackedBinaries(context);
   registerMacResourceBinariesForSigning(context);
 };

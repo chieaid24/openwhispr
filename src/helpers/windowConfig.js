@@ -1,32 +1,8 @@
 const path = require("path");
 
-const isGnomeWayland =
-  process.platform === "linux" &&
-  process.env.XDG_SESSION_TYPE === "wayland" &&
-  /gnome|ubuntu|unity/i.test(process.env.XDG_CURRENT_DESKTOP || "");
+const MAIN_OVERLAY_TYPE = process.platform === "darwin" ? "panel" : "normal";
 
-const isKDEWayland =
-  process.platform === "linux" &&
-  process.env.XDG_SESSION_TYPE === "wayland" &&
-  /kde/i.test(process.env.XDG_CURRENT_DESKTOP || "");
-
-const MAIN_OVERLAY_TYPE =
-  process.platform === "darwin"
-    ? "panel"
-    : process.platform === "linux"
-      ? isGnomeWayland || isKDEWayland
-        ? "normal"
-        : "toolbar"
-      : "normal";
-
-const FLOATING_OVERLAY_TYPE =
-  process.platform === "darwin"
-    ? "panel"
-    : process.platform === "linux"
-      ? isKDEWayland
-        ? "normal"
-        : "toolbar"
-      : "normal";
+const FLOATING_OVERLAY_TYPE = process.platform === "darwin" ? "panel" : "normal";
 
 const WINDOW_SIZES = {
   BASE: { width: 96, height: 96 },
@@ -165,13 +141,8 @@ class WindowPositionUtil {
       if (window.isVisible()) {
         window.setAlwaysOnTop(true, "floating", 1);
       }
-    } else if (process.platform === "win32") {
-      window.setAlwaysOnTop(true, "pop-up-menu");
-    } else if (isGnomeWayland) {
-      window.setAlwaysOnTop(true, "floating");
     } else {
-      // KDE XWayland and other Linux — "screen-saver" is the strongest z-level
-      window.setAlwaysOnTop(true, "screen-saver");
+      window.setAlwaysOnTop(true, "pop-up-menu");
     }
   }
 }

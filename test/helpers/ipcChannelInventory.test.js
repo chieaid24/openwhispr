@@ -68,7 +68,6 @@ handle:cleanup-app
 handle:update-hotkey
 handle:set-hotkey-listening-mode
 handle:get-hotkey-mode-info
-handle:get-hyprland-config-status
 handle:register-cancel-hotkey
 handle:unregister-cancel-hotkey
 handle:start-window-drag
@@ -97,7 +96,6 @@ handle:check-microphone-access
 handle:retry-transcription
 handle:update-transcription-text
 handle:open-whisper-models-folder
-handle:get-ydotool-status
 handle:get-debug-state
 handle:set-debug-logging
 handle:open-logs-folder

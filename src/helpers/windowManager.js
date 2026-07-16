@@ -235,10 +235,7 @@ class WindowManager {
       }
 
       // Push mode: defer to native listener (globalShortcut can't detect key-up)
-      if (
-        (process.platform === "win32" || process.platform === "linux") &&
-        activationMode === "push"
-      ) {
+      if (process.platform === "win32" && activationMode === "push") {
         return;
       }
 
@@ -498,22 +495,16 @@ class WindowManager {
   }
 
   /**
-   * Sync the native low-level key listeners (Windows/Linux) so every hotkey slot
+   * Sync the native low-level key listener (Windows) so every hotkey slot
    * that needs one is watched. Call after any change to a slot hotkey or the
    * activation mode. No-op during hotkey capture (listeners are stopped then).
    */
   reconcileNativeKeyListeners() {
     if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
     if (this.hotkeyManager.isInListeningMode()) return;
-    // GNOME/KDE/Hyprland deliver hotkeys via D-Bus native shortcuts; the low-level
-    // listener would be redundant there and could double-fire, so watch nothing.
-    const keys = this.hotkeyManager.isUsingNativeShortcut()
-      ? []
-      : this.hotkeyManager.getNativeListenerKeys(this.getActivationMode());
+    const keys = this.hotkeyManager.getNativeListenerKeys(this.getActivationMode());
     if (process.platform === "win32" && this.windowsKeyManager) {
       this.windowsKeyManager.setKeys(keys);
-    } else if (process.platform === "linux" && this.linuxKeyManager) {
-      this.linuxKeyManager.setKeys(keys);
     }
   }
 
@@ -549,26 +540,6 @@ class WindowManager {
 
   async updateHotkey(hotkey) {
     return await this.hotkeyManager.updateHotkey(hotkey, this.createHotkeyCallback());
-  }
-
-  isUsingGnomeHotkeys() {
-    return this.hotkeyManager.isUsingGnome();
-  }
-
-  isUsingHyprlandHotkeys() {
-    return this.hotkeyManager.isUsingHyprland();
-  }
-
-  getHyprlandConfigStatus() {
-    return this.hotkeyManager.getHyprlandConfigStatus();
-  }
-
-  isUsingKDEHotkeys() {
-    return this.hotkeyManager.isUsingKDE();
-  }
-
-  isUsingNativeShortcutHotkeys() {
-    return this.hotkeyManager.isUsingNativeShortcut();
   }
 
   async startWindowDrag() {
