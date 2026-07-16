@@ -81,8 +81,7 @@
   ],
   "asarUnpack": [
     "**/node_modules/ffmpeg-static/**/*",
-    "**/node_modules/better-sqlite3/**/*",
-    "**/node_modules/@napi-rs/keyring/**/*"
+    "**/node_modules/better-sqlite3/**/*"
   ],
   "extraResources": [
     ".env",
@@ -93,22 +92,15 @@
       "filter": [
         "whisper-cpp-*",
         "whisper-server-*",
-        "llama-server-*",
-        "sherpa-onnx-*",
         "macos-globe-listener",
         "macos-fast-paste",
         "macos-text-monitor",
-        "macos-media-remote",
-        "linux-fast-paste",
-        "linux-text-monitor",
-        "linux-key-listener*",
         "windows-key-listener*",
         "windows-text-monitor*",
         "windows-fast-paste*",
         "whisper-vad/**/*",
         "*.dylib",
-        "*.dll",
-        "*.so*"
+        "*.dll"
       ]
     }
   ],
@@ -150,80 +142,6 @@
         "from": "resources/bin/nircmd.exe",
         "to": "bin/nircmd.exe"
       }
-    ]
-  },
-  "linux": {
-    "target": [
-      "AppImage",
-      "deb",
-      "rpm",
-      "tar.gz"
-    ],
-    "icon": "src/assets/icon.png",
-    "category": "Utility",
-    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}"
-  },
-  "flatpak": {
-    "runtime": "org.freedesktop.Platform",
-    "runtimeVersion": "24.08",
-    "sdk": "org.freedesktop.Sdk",
-    "useWaylandFlags": true,
-    "finishArgs": [
-      "--socket=wayland",
-      "--socket=fallback-x11",
-      "--share=network",
-      "--share=ipc",
-      "--device=dri",
-      "--socket=pulseaudio",
-      "--filesystem=home",
-      "--filesystem=xdg-documents",
-      "--filesystem=xdg-download",
-      "--talk-name=org.freedesktop.Notifications",
-      "--talk-name=org.freedesktop.portal.Desktop"
-    ]
-  },
-  "deb": {
-    "afterInstall": "resources/linux/after-install.sh",
-    "afterRemove": "resources/linux/after-remove.sh",
-    "depends": [
-      "ydotool",
-      "libpipewire-0.3-0"
-    ],
-    "fpm": [
-      "--deb-recommends",
-      "ydotoold",
-      "--deb-suggests",
-      "xdotool",
-      "--deb-suggests",
-      "wtype",
-      "--deb-recommends",
-      "wl-clipboard",
-      "--deb-recommends",
-      "xclip",
-      "--deb-suggests",
-      "xsel"
-    ]
-  },
-  "rpm": {
-    "fpm": [
-      "--after-install",
-      "resources/linux/after-install.sh",
-      "--rpm-rpmbuild-define",
-      "_build_id_links none",
-      "--rpm-tag",
-      "Recommends: ydotool",
-      "--rpm-tag",
-      "Requires: libpipewire-0.3.so.0()(64bit)",
-      "--rpm-tag",
-      "Suggests: xdotool",
-      "--rpm-tag",
-      "Suggests: wtype",
-      "--rpm-tag",
-      "Recommends: wl-clipboard",
-      "--rpm-tag",
-      "Recommends: xclip",
-      "--rpm-tag",
-      "Suggests: xsel"
     ]
   },
   "nsis": {

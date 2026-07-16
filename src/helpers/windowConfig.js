@@ -1,32 +1,8 @@
 const path = require("path");
 
-const isGnomeWayland =
-  process.platform === "linux" &&
-  process.env.XDG_SESSION_TYPE === "wayland" &&
-  /gnome|ubuntu|unity/i.test(process.env.XDG_CURRENT_DESKTOP || "");
+const MAIN_OVERLAY_TYPE = process.platform === "darwin" ? "panel" : "normal";
 
-const isKDEWayland =
-  process.platform === "linux" &&
-  process.env.XDG_SESSION_TYPE === "wayland" &&
-  /kde/i.test(process.env.XDG_CURRENT_DESKTOP || "");
-
-const MAIN_OVERLAY_TYPE =
-  process.platform === "darwin"
-    ? "panel"
-    : process.platform === "linux"
-      ? isGnomeWayland || isKDEWayland
-        ? "normal"
-        : "toolbar"
-      : "normal";
-
-const FLOATING_OVERLAY_TYPE =
-  process.platform === "darwin"
-    ? "panel"
-    : process.platform === "linux"
-      ? isKDEWayland
-        ? "normal"
-        : "toolbar"
-      : "normal";
+const FLOATING_OVERLAY_TYPE = process.platform === "darwin" ? "panel" : "normal";
 
 const WINDOW_SIZES = {
   BASE: { width: 96, height: 96 },
@@ -120,37 +96,6 @@ const NOTIFICATION_WINDOW_CONFIG = {
   type: FLOATING_OVERLAY_TYPE,
 };
 
-const TRANSCRIPTION_PREVIEW_SIZE_LIMITS = {
-  minWidth: 400,
-  defaultWidth: 460,
-  maxWidth: 640,
-  minHeight: 96,
-  defaultHeight: 132,
-  maxHeight: 520,
-};
-
-const TRANSCRIPTION_PREVIEW_CONFIG = {
-  width: TRANSCRIPTION_PREVIEW_SIZE_LIMITS.defaultWidth,
-  height: TRANSCRIPTION_PREVIEW_SIZE_LIMITS.defaultHeight,
-  frame: false,
-  transparent: true,
-  alwaysOnTop: true,
-  skipTaskbar: true,
-  resizable: false,
-  focusable: false,
-  hasShadow: false,
-  show: false,
-  acceptsFirstMouse: true,
-  webPreferences: {
-    preload: path.join(__dirname, "..", "..", "preload.js"),
-    nodeIntegration: false,
-    contextIsolation: true,
-    sandbox: true,
-  },
-  visibleOnAllWorkspaces: process.platform !== "win32",
-  type: FLOATING_OVERLAY_TYPE,
-};
-
 class WindowPositionUtil {
   static getMainWindowPosition(display, customSize = null, position = "bottom-right") {
     const { width, height } = customSize || WINDOW_SIZES.BASE;
@@ -182,27 +127,6 @@ class WindowPositionUtil {
     return { x, y, width, height };
   }
 
-  static getTranscriptionPreviewPosition(display, mainWindowBounds, size = {}) {
-    const width =
-      size.width ||
-      TRANSCRIPTION_PREVIEW_CONFIG.width ||
-      TRANSCRIPTION_PREVIEW_SIZE_LIMITS.defaultWidth;
-    const height =
-      size.height ||
-      TRANSCRIPTION_PREVIEW_CONFIG.height ||
-      TRANSCRIPTION_PREVIEW_SIZE_LIMITS.defaultHeight;
-    const GAP = 8;
-    const workArea = display.workArea || display.bounds;
-
-    let x = Math.round(mainWindowBounds.x + (mainWindowBounds.width - width) / 2);
-    let y = mainWindowBounds.y - height - GAP;
-
-    x = Math.max(workArea.x, Math.min(x, workArea.x + workArea.width - width));
-    y = Math.max(workArea.y, Math.min(y, workArea.y + workArea.height - height));
-
-    return { x, y, width, height };
-  }
-
   static setupAlwaysOnTop(window) {
     if (process.platform === "darwin") {
       // macOS: Use panel level for proper floating behavior
@@ -217,13 +141,8 @@ class WindowPositionUtil {
       if (window.isVisible()) {
         window.setAlwaysOnTop(true, "floating", 1);
       }
-    } else if (process.platform === "win32") {
-      window.setAlwaysOnTop(true, "pop-up-menu");
-    } else if (isGnomeWayland) {
-      window.setAlwaysOnTop(true, "floating");
     } else {
-      // KDE XWayland and other Linux — "screen-saver" is the strongest z-level
-      window.setAlwaysOnTop(true, "screen-saver");
+      window.setAlwaysOnTop(true, "pop-up-menu");
     }
   }
 }
@@ -263,8 +182,6 @@ module.exports = {
   CONTROL_PANEL_CONFIG,
   AGENT_OVERLAY_CONFIG,
   NOTIFICATION_WINDOW_CONFIG,
-  TRANSCRIPTION_PREVIEW_CONFIG,
-  TRANSCRIPTION_PREVIEW_SIZE_LIMITS,
   WINDOW_SIZES,
   WindowPositionUtil,
 };

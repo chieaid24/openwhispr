@@ -147,7 +147,7 @@ class TextEditMonitor extends EventEmitter {
    * an already-active Chromium app (e.g. Claude Desktop) drops its field's first
    * responder — the focus loss this fixes — and skipping also avoids a needless
    * activation round-trip. Otherwise we activate and poll until the OS reports the
-   * target frontmost, the macOS analogue of Linux's `xdotool windowactivate --sync`.
+   * target frontmost so the paste lands in the right app.
    */
   async activateTargetPid() {
     if (process.platform !== "darwin" || !this.lastTargetPid) return false;
@@ -540,13 +540,6 @@ class TextEditMonitor extends EventEmitter {
    */
   resolveBinary() {
     const platform = process.platform;
-
-    if (platform === "linux") {
-      const nativePath = this._findFile("linux-text-monitor");
-      if (nativePath) return { command: nativePath, args: [] };
-      const scriptPath = this._findFile("linux-text-monitor.py");
-      return scriptPath ? { command: "python3", args: [scriptPath] } : null;
-    }
 
     if (platform === "win32") {
       const binaryPath = this._findFile("windows-text-monitor.exe");

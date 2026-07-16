@@ -12,8 +12,6 @@ const {
   CONTROL_PANEL_CONFIG,
   AGENT_OVERLAY_CONFIG,
   NOTIFICATION_WINDOW_CONFIG,
-  TRANSCRIPTION_PREVIEW_CONFIG,
-  TRANSCRIPTION_PREVIEW_SIZE_LIMITS,
   WINDOW_SIZES,
   WindowPositionUtil,
 } = require("./windowConfig");
@@ -25,7 +23,6 @@ class WindowManager {
     this.agentWindow = null;
     this.notificationWindow = null;
     this._notificationTimeout = null;
-    this.transcriptionPreviewWindow = null;
     this.notificationPrefs = {
       notificationsEnabled: true,
       notifyMeetingDetection: true,
@@ -238,10 +235,7 @@ class WindowManager {
       }
 
       // Push mode: defer to native listener (globalShortcut can't detect key-up)
-      if (
-        (process.platform === "win32" || process.platform === "linux") &&
-        activationMode === "push"
-      ) {
+      if (process.platform === "win32" && activationMode === "push") {
         return;
       }
 
@@ -501,22 +495,16 @@ class WindowManager {
   }
 
   /**
-   * Sync the native low-level key listeners (Windows/Linux) so every hotkey slot
+   * Sync the native low-level key listener (Windows) so every hotkey slot
    * that needs one is watched. Call after any change to a slot hotkey or the
    * activation mode. No-op during hotkey capture (listeners are stopped then).
    */
   reconcileNativeKeyListeners() {
     if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
     if (this.hotkeyManager.isInListeningMode()) return;
-    // GNOME/KDE/Hyprland deliver hotkeys via D-Bus native shortcuts; the low-level
-    // listener would be redundant there and could double-fire, so watch nothing.
-    const keys = this.hotkeyManager.isUsingNativeShortcut()
-      ? []
-      : this.hotkeyManager.getNativeListenerKeys(this.getActivationMode());
+    const keys = this.hotkeyManager.getNativeListenerKeys(this.getActivationMode());
     if (process.platform === "win32" && this.windowsKeyManager) {
       this.windowsKeyManager.setKeys(keys);
-    } else if (process.platform === "linux" && this.linuxKeyManager) {
-      this.linuxKeyManager.setKeys(keys);
     }
   }
 
@@ -552,26 +540,6 @@ class WindowManager {
 
   async updateHotkey(hotkey) {
     return await this.hotkeyManager.updateHotkey(hotkey, this.createHotkeyCallback());
-  }
-
-  isUsingGnomeHotkeys() {
-    return this.hotkeyManager.isUsingGnome();
-  }
-
-  isUsingHyprlandHotkeys() {
-    return this.hotkeyManager.isUsingHyprland();
-  }
-
-  getHyprlandConfigStatus() {
-    return this.hotkeyManager.getHyprlandConfigStatus();
-  }
-
-  isUsingKDEHotkeys() {
-    return this.hotkeyManager.isUsingKDE();
-  }
-
-  isUsingNativeShortcutHotkeys() {
-    return this.hotkeyManager.isUsingNativeShortcut();
   }
 
   async startWindowDrag() {
@@ -795,120 +763,6 @@ class WindowManager {
     this._clearAgentAnimation();
     this.agentWindow.webContents.send("agent-stop-recording");
     this.agentWindow.hide();
-  }
-
-  async ensureTranscriptionPreviewWindow() {
-    if (this.transcriptionPreviewWindow && !this.transcriptionPreviewWindow.isDestroyed()) {
-      return;
-    }
-
-    this.transcriptionPreviewWindow = new BrowserWindow(TRANSCRIPTION_PREVIEW_CONFIG);
-
-    this.transcriptionPreviewWindow.on("closed", () => {
-      this.transcriptionPreviewWindow = null;
-    });
-
-    if (process.env.NODE_ENV === "development") {
-      await DevServerManager.waitForDevServer();
-      await this.transcriptionPreviewWindow.loadURL(
-        `${DevServerManager.DEV_SERVER_URL}?transcription-preview=true`
-      );
-    } else {
-      const fileInfo = DevServerManager.getAppFilePath(false);
-      await this.transcriptionPreviewWindow.loadFile(fileInfo.path, {
-        query: { ...fileInfo.query, "transcription-preview": "true" },
-      });
-    }
-  }
-
-  async showTranscriptionPreview(text) {
-    await this.ensureTranscriptionPreviewWindow();
-
-    if (!this.transcriptionPreviewWindow || this.transcriptionPreviewWindow.isDestroyed()) return;
-
-    const mainBounds =
-      this.mainWindow && !this.mainWindow.isDestroyed() ? this.mainWindow.getBounds() : null;
-
-    if (mainBounds) {
-      const display = screen.getDisplayNearestPoint({ x: mainBounds.x, y: mainBounds.y });
-      const position = WindowPositionUtil.getTranscriptionPreviewPosition(display, mainBounds, {
-        width: TRANSCRIPTION_PREVIEW_CONFIG.width,
-        height: TRANSCRIPTION_PREVIEW_CONFIG.height,
-      });
-      this.transcriptionPreviewWindow.setBounds(position);
-    }
-
-    this.transcriptionPreviewWindow.webContents.send("preview-text", text);
-    this.transcriptionPreviewWindow.showInactive();
-    WindowPositionUtil.setupAlwaysOnTop(this.transcriptionPreviewWindow);
-  }
-
-  appendTranscriptionPreview(text) {
-    if (!this.transcriptionPreviewWindow || this.transcriptionPreviewWindow.isDestroyed()) return;
-    this.transcriptionPreviewWindow.webContents.send("preview-append", text);
-  }
-
-  holdTranscriptionPreview(options = {}) {
-    if (!this.transcriptionPreviewWindow || this.transcriptionPreviewWindow.isDestroyed()) return;
-    this.transcriptionPreviewWindow.webContents.send("preview-hold", {
-      showCleanup: !!options.showCleanup,
-    });
-  }
-
-  completeTranscriptionPreview(text) {
-    if (!this.transcriptionPreviewWindow || this.transcriptionPreviewWindow.isDestroyed()) return;
-    this.transcriptionPreviewWindow.webContents.send("preview-result", { text });
-    this.transcriptionPreviewWindow.showInactive();
-    WindowPositionUtil.setupAlwaysOnTop(this.transcriptionPreviewWindow);
-  }
-
-  hideTranscriptionPreview() {
-    if (!this.transcriptionPreviewWindow || this.transcriptionPreviewWindow.isDestroyed()) return;
-
-    this.transcriptionPreviewWindow.webContents.send("preview-hide");
-    setTimeout(() => {
-      if (this.transcriptionPreviewWindow && !this.transcriptionPreviewWindow.isDestroyed()) {
-        this.transcriptionPreviewWindow.hide();
-      }
-    }, 200);
-  }
-
-  resizeTranscriptionPreview(width, height) {
-    if (!this.transcriptionPreviewWindow || this.transcriptionPreviewWindow.isDestroyed()) {
-      return { success: false, error: "Preview window not available" };
-    }
-
-    const targetWidth = Math.max(
-      TRANSCRIPTION_PREVIEW_SIZE_LIMITS.minWidth,
-      Math.min(Math.round(width), TRANSCRIPTION_PREVIEW_SIZE_LIMITS.maxWidth)
-    );
-    const targetHeight = Math.max(
-      TRANSCRIPTION_PREVIEW_SIZE_LIMITS.minHeight,
-      Math.min(Math.round(height), TRANSCRIPTION_PREVIEW_SIZE_LIMITS.maxHeight)
-    );
-
-    const anchorBounds =
-      this.mainWindow && !this.mainWindow.isDestroyed()
-        ? this.mainWindow.getBounds()
-        : this.transcriptionPreviewWindow.getBounds();
-    const display = screen.getDisplayNearestPoint({ x: anchorBounds.x, y: anchorBounds.y });
-    const bounds = WindowPositionUtil.getTranscriptionPreviewPosition(display, anchorBounds, {
-      width: targetWidth,
-      height: targetHeight,
-    });
-
-    const currentBounds = this.transcriptionPreviewWindow.getBounds();
-    if (
-      currentBounds.x === bounds.x &&
-      currentBounds.y === bounds.y &&
-      currentBounds.width === bounds.width &&
-      currentBounds.height === bounds.height
-    ) {
-      return { success: true, bounds };
-    }
-
-    this.transcriptionPreviewWindow.setBounds(bounds);
-    return { success: true, bounds };
   }
 
   resizeAgentWindow(width, height) {

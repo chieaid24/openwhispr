@@ -27,7 +27,6 @@ const platform = getCachedPlatform();
 
 const SettingsModal = React.lazy(() => import("./SettingsModal"));
 const DictionaryView = React.lazy(() => import("./DictionaryView"));
-const UploadAudioView = React.lazy(() => import("./UploadAudioView"));
 const CommandSearch = React.lazy(() => import("./CommandSearch"));
 
 interface ControlPanelProps {
@@ -46,16 +45,13 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
   const [showSearch, setShowSearch] = useState(false);
   const showDiscarded = useShowDiscarded();
   const [activeView, setActiveView] = useState<ControlPanelView>("home");
-  const [gpuAccelAvailable, setGpuAccelAvailable] = useState<{ cuda: boolean; vulkan: boolean }>({
-    cuda: false,
-    vulkan: false,
-  });
+  const [gpuAccelAvailable, setGpuAccelAvailable] = useState(false);
   const [gpuBannerDismissed, setGpuBannerDismissed] = useState(
     () => localStorage.getItem("gpuBannerDismissedUnified") === "true"
   );
   const { hotkey } = useHotkey();
   const { toast } = useToast();
-  const { useLocalWhisper, localTranscriptionProvider, useCleanupModel } = useSettings();
+  const { useLocalWhisper } = useSettings();
 
   const {
     confirmDialog,
@@ -105,26 +101,14 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
   useEffect(() => {
     if (platform === "darwin" || gpuBannerDismissed) return;
     const detect = async () => {
-      const results = { cuda: false, vulkan: false };
-      if (useLocalWhisper && localTranscriptionProvider === "whisper") {
-        try {
-          const status = await window.electronAPI?.getCudaWhisperStatus?.();
-          if (status?.gpuInfo.hasNvidiaGpu && !status.downloaded) results.cuda = true;
-        } catch {}
-      }
-      if (useCleanupModel) {
-        try {
-          const [gpu, vulkan] = await Promise.all([
-            window.electronAPI?.detectVulkanGpu?.(),
-            window.electronAPI?.getLlamaVulkanStatus?.(),
-          ]);
-          if (gpu?.available && !vulkan?.downloaded) results.vulkan = true;
-        } catch {}
-      }
-      setGpuAccelAvailable(results);
+      if (!useLocalWhisper) return;
+      try {
+        const status = await window.electronAPI?.getCudaWhisperStatus?.();
+        if (status?.gpuInfo.hasNvidiaGpu && !status.downloaded) setGpuAccelAvailable(true);
+      } catch {}
     };
     detect();
-  }, [useLocalWhisper, localTranscriptionProvider, useCleanupModel, gpuBannerDismissed]);
+  }, [useLocalWhisper, gpuBannerDismissed]);
 
   useEffect(() => {
     const cleanup = window.electronAPI?.onShowSettings?.(() => {
@@ -255,51 +239,12 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
         const s = useSettingsStore.getState();
         const result = await window.electronAPI.retryTranscription(id, {
           useLocalWhisper: s.useLocalWhisper,
-          localTranscriptionProvider: s.localTranscriptionProvider,
-          cloudTranscriptionMode: s.cloudTranscriptionMode,
-          cloudTranscriptionProvider: s.cloudTranscriptionProvider,
-          cloudTranscriptionModel: s.cloudTranscriptionModel,
-          cloudTranscriptionBaseUrl: s.cloudTranscriptionBaseUrl,
-          parakeetModel: s.parakeetModel,
           whisperModel: s.whisperModel,
           preferredLanguage: s.preferredLanguage,
-          transcriptionMode: s.transcriptionMode,
-          remoteTranscriptionType: s.remoteTranscriptionType,
-          remoteTranscriptionUrl: s.remoteTranscriptionUrl,
         });
         if (result.success && result.transcription) {
           const rawText = result.transcription.text;
           let finalTranscription = result.transcription;
-
-          // Apply AI reasoning if enabled
-          if (useCleanupModel) {
-            try {
-              const [{ default: ReasoningService }, { getEffectiveCleanupModel, getSettings }] =
-                await Promise.all([
-                  import("../services/ReasoningService"),
-                  import("../stores/settingsStore"),
-                ]);
-              const model = getEffectiveCleanupModel();
-              if (model) {
-                const agentName = localStorage.getItem("agentName") || null;
-                const reasonedText = await ReasoningService.processText(rawText, model, agentName, {
-                  disableThinking: getSettings().cleanupDisableThinking,
-                });
-                if (reasonedText && reasonedText !== rawText) {
-                  const updated = await window.electronAPI.updateTranscriptionText(
-                    id,
-                    reasonedText,
-                    rawText
-                  );
-                  if (updated.success && updated.transcription) {
-                    finalTranscription = updated.transcription;
-                  }
-                }
-              }
-            } catch {
-              // Reasoning failed — keep the raw STT result
-            }
-          }
 
           updateInStore(finalTranscription);
           toast({
@@ -323,7 +268,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
         });
       }
     },
-    [toast, t, useCleanupModel]
+    [toast, t]
   );
 
   const toggleShowDiscarded = useCallback(() => {
@@ -400,7 +345,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
             )}
           </div>
           <div className="flex-1 overflow-y-auto pt-1">
-            {(gpuAccelAvailable.cuda || gpuAccelAvailable.vulkan) &&
+            {gpuAccelAvailable &&
               activeView === "home" &&
               !gpuBannerDismissed && (
                 <div className="max-w-3xl mx-auto w-full mb-3">
@@ -422,9 +367,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
                             size="sm"
                             className="h-7 text-xs"
                             onClick={() => {
-                              setSettingsSection(
-                                gpuAccelAvailable.cuda ? "transcription" : "intelligence"
-                              );
+                              setSettingsSection("transcription");
                               setShowSettings(true);
                             }}
                           >
@@ -466,11 +409,6 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
             {activeView === "dictionary" && (
               <Suspense fallback={null}>
                 <DictionaryView />
-              </Suspense>
-            )}
-            {activeView === "upload" && (
-              <Suspense fallback={null}>
-                <UploadAudioView />
               </Suspense>
             )}
           </div>

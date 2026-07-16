@@ -1,12 +1,12 @@
 import React from "react";
-import { Home, BookOpen, Upload, Settings, Search } from "lucide-react";
+import { Home, BookOpen, Settings, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "./lib/utils";
 import { getCachedPlatform } from "../utils/platform";
 
 const platform = getCachedPlatform();
 
-export type ControlPanelView = "home" | "dictionary" | "upload";
+export type ControlPanelView = "home" | "dictionary";
 
 interface ControlPanelSidebarProps {
   activeView: ControlPanelView;
@@ -29,7 +29,6 @@ export default function ControlPanelSidebar({
     icon: React.ComponentType<{ size?: number; className?: string }>;
   }[] = [
     { id: "home", label: t("sidebar.home"), icon: Home },
-    { id: "upload", label: t("sidebar.upload"), icon: Upload },
     { id: "dictionary", label: t("sidebar.dictionary"), icon: BookOpen },
   ];
 

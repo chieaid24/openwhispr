@@ -5,23 +5,22 @@
 <h1 align="center">OpenWhispr</h1>
 
 <p align="center">
-  Local voice dictation for macOS, Windows, and Linux.
+  Local voice dictation for macOS and Windows.
 </p>
 
-This private OpenWhispr fork records speech, transcribes it on your computer, and pastes the result into the active application. It supports local Whisper and NVIDIA Parakeet speech models, with optional local text cleanup through llama.cpp.
+This private OpenWhispr fork records speech, transcribes it on your computer with whisper.cpp, and pastes the result into the active application. The microphone is captured directly at the 16 kHz mono format whisper.cpp expects, so each dictation goes from hotkey release to pasted text without an audio conversion step.
 
-The fork does not include cloud transcription, accounts, sync, notes, meetings, AI agents, telemetry, or automatic updates. After you download the models and optional acceleration binaries you choose, normal dictation does not require a network connection.
+The fork does not include cloud transcription, accounts, sync, notes, meetings, AI agents, LLM transcript cleanup, telemetry, automatic updates, or Linux builds. The UI is English only. After you download a Whisper model and the optional CUDA binary, dictation does not require a network connection.
 
 ## Install
 
 Download an artifact from the [latest private release](https://github.com/chieaid24/openwhispr/releases/latest).
 
-| Platform            | Artifact                                      |
-| ------------------- | --------------------------------------------- |
-| macOS Apple Silicon | arm64 `.dmg`                                  |
-| macOS Intel         | x64 `.dmg`                                    |
-| Windows             | x64 NSIS installer or portable `.exe`         |
-| Linux               | x64 `.AppImage`, `.deb`, `.rpm`, or `.tar.gz` |
+| Platform            | Artifact                              |
+| ------------------- | ------------------------------------- |
+| macOS Apple Silicon | arm64 `.dmg`                          |
+| macOS Intel         | x64 `.dmg`                            |
+| Windows             | x64 NSIS installer or portable `.exe` |
 
 These private builds are unsigned.
 
@@ -32,29 +31,23 @@ These private builds are unsigned.
 ## Features
 
 - Dictate into any application with a global hotkey and automatic paste.
-- Run speech-to-text locally with Whisper or NVIDIA Parakeet.
-- Clean transcripts locally with a downloaded GGUF model through llama.cpp.
-- Transcribe an existing audio file without uploading it.
+- Run Whisper speech-to-text locally, with CUDA acceleration on NVIDIA GPUs.
 - Keep local transcription history and optional retained audio.
 - Expand snippets and teach the custom dictionary corrections.
-- Use CUDA for Whisper and Vulkan for llama.cpp where supported.
-- Pause and resume media around dictation.
 
-The default dictation hotkey is Right Command on macOS and Right Alt on Windows and Linux. Change it in Settings.
+The default dictation hotkey is Right Command on macOS and Right Alt on Windows. Change it in Settings.
 
 ## Reuse downloaded models
 
-Installing a new build on the same computer and OS user account reuses your downloaded models. Application versions and development channels share these cache directories:
+Installing a new build on the same computer and OS user account reuses your downloaded models. Application versions and development channels share this cache directory:
 
-| Model         | macOS and Linux                        | Windows                                            |
-| ------------- | -------------------------------------- | -------------------------------------------------- |
-| Whisper       | `~/.cache/openwhispr/whisper-models/`  | `%USERPROFILE%\.cache\openwhispr\whisper-models\`  |
-| Parakeet      | `~/.cache/openwhispr/parakeet-models/` | `%USERPROFILE%\.cache\openwhispr\parakeet-models\` |
-| Local cleanup | `~/.cache/openwhispr/models/`          | `%USERPROFILE%\.cache\openwhispr\models\`          |
+| Model   | macOS                                 | Windows                                           |
+| ------- | ------------------------------------- | ------------------------------------------------- |
+| Whisper | `~/.cache/openwhispr/whisper-models/` | `%USERPROFILE%\.cache\openwhispr\whisper-models\` |
 
 You need to download or copy a model again only when you change computers or OS users, move between operating systems, clear the OpenWhispr cache, or delete the model from Settings.
 
-The build downloads the matching inference executables, FFmpeg, native helpers, and bundled voice activity detection model. Those files are application resources, not another copy of your selected speech model.
+The build downloads the matching whisper-server executables, FFmpeg, native helpers, and bundled voice activity detection model. Those files are application resources, not another copy of your selected speech model.
 
 ## Run from source
 
@@ -71,7 +64,7 @@ The first run downloads the small voice activity detection model. Download a spe
 
 ## Build locally
 
-Build on the target operating system. The scripts download the matching inference runtimes and native helpers before packaging.
+Build on the target operating system. The scripts download the matching whisper-server runtime and native helpers before packaging.
 
 Windows x64:
 
@@ -109,7 +102,6 @@ npm run pack
 ```bash
 npm test
 npm run quality-check
-npm run i18n:check
 npm run build:renderer
 ```
 
@@ -117,7 +109,7 @@ npm run build:renderer
 
 ## Create a release
 
-The release workflow builds Windows x64, macOS x64 and arm64, and Linux x64 artifacts. It validates that the Git tag matches `package.json`, runs the checks, builds each platform without publishing, and uploads the complete artifact set to one draft release with SHA-256 checksums.
+The release workflow builds Windows x64 and macOS x64 and arm64 artifacts. It validates that the Git tag matches `package.json`, runs the checks, builds each platform without publishing, and uploads the complete artifact set to one draft release with SHA-256 checksums.
 
 ```bash
 VERSION=1.7.6
@@ -136,10 +128,8 @@ Publish the draft GitHub Release after every platform job passes. To rerun an ex
 - Electron 41 main process and preload bridge
 - React 19, TypeScript, Vite, and Tailwind CSS renderer
 - better-sqlite3 for history, dictionary entries, and snippets
-- whisper.cpp for local Whisper inference
-- sherpa-onnx for local NVIDIA Parakeet inference
-- llama.cpp for optional local transcript cleanup
-- FFmpeg for audio conversion
+- whisper.cpp (`whisper-server`) for local Whisper inference
+- FFmpeg, kept only to convert previously stored audio on retry
 
 See [CLAUDE.md](CLAUDE.md) for the maintained feature scope, module map, model storage, and platform notes.
 
@@ -147,4 +137,4 @@ See [CLAUDE.md](CLAUDE.md) for the maintained feature scope, module map, model s
 
 This repository is a stripped, local-only private copy of [OpenWhispr/openwhispr](https://github.com/OpenWhispr/openwhispr). OpenWhispr and this fork are available under the [MIT License](LICENSE).
 
-Local transcription depends on [OpenAI Whisper](https://github.com/openai/whisper), [whisper.cpp](https://github.com/ggerganov/whisper.cpp), [NVIDIA Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), and [llama.cpp](https://github.com/ggerganov/llama.cpp).
+Local transcription depends on [OpenAI Whisper](https://github.com/openai/whisper) and [whisper.cpp](https://github.com/ggerganov/whisper.cpp).

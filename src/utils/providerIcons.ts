@@ -5,7 +5,6 @@ import llamaIcon from "@/assets/icons/providers/llama.svg";
 import mistralIcon from "@/assets/icons/providers/mistral.svg";
 import qwenIcon from "@/assets/icons/providers/qwen.svg";
 import groqIcon from "@/assets/icons/providers/groq.svg";
-import nvidiaIcon from "@/assets/icons/providers/nvidia.svg";
 import openaiOssIcon from "@/assets/icons/providers/openai-oss.svg";
 import gemmaIcon from "@/assets/icons/providers/gemma.svg";
 import bedrockIcon from "@/assets/icons/providers/bedrock.svg";
@@ -25,7 +24,6 @@ export const PROVIDER_ICONS: Record<string, string> = {
   mistral: mistralIcon,
   qwen: qwenIcon,
   groq: groqIcon,
-  nvidia: nvidiaIcon,
   "openai-oss": openaiOssIcon,
   gemma: gemmaIcon,
   bedrock: bedrockIcon,
