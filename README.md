@@ -1,16 +1,12 @@
-<p align="center">
-  <img src="src/assets/logo.svg" alt="OpenWhispr" width="120" />
-</p>
+<h1 align="left">OpenWhispr</h1>
 
-<h1 align="center">OpenWhispr</h1>
-
-<p align="center">
+<p align="left">
   Local voice dictation for macOS and Windows.
 </p>
 
-OpenWhispr records speech, transcribes it on your machine with whisper.cpp, and pastes the result into the active app. It captures the microphone directly at the 16 kHz mono format whisper.cpp expects, so each dictation goes from hotkey release to pasted text with no audio conversion step.
+OpenWhispr records speech, transcribes it on your machine with whisper.cpp, and pastes the result into the active app. I use it to talk to my agents.
 
-No cloud transcription, accounts, sync, notes, meetings, AI agents, LLM cleanup, telemetry, auto-updates, Nix, or Linux builds. The UI is English only. Once you download a Whisper model and the optional CUDA binary, dictation runs offline. WSL is supported for development and CUDA testing.
+Runs completely offline, and ships with only the bare necessities.
 
 ## Install
 
