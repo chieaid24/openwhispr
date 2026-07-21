@@ -43,6 +43,8 @@ Do not add a per-dictation process spawn or temporary-file round trip.
 
 Add or remove an IPC operation in all three places: handler, preload bridge, and `src/types/electron.ts`. Update `test/helpers/ipcChannelInventory.test.js` when the literal channel list changes.
 
+`electron-builder.json` `files` is an allowlist. A main-process require of a file outside it loads fine in development but throws MODULE_NOT_FOUND in packaged builds, leaving a window-less zombie process. When a require reaches into a new `src/` directory, add that path to `files`; `test/helpers/packagedRequires.test.js` fails otherwise.
+
 ## Development
 
 Use Node.js 24, as pinned in `.nvmrc`.
@@ -57,7 +59,7 @@ npm run build:renderer
 
 Run tests through Electron's Node runtime so `better-sqlite3` uses the application ABI. Build installers on their target operating system.
 
-The only GitHub Actions workflow is `.github/workflows/release.yml`. It creates unsigned Windows x64 and macOS x64/arm64 artifacts from a version tag. Native helper download scripts use upstream public releases.
+The only GitHub Actions workflow is `.github/workflows/release.yml`. It creates unsigned Windows x64 and macOS x64/arm64 artifacts from a version tag; the Windows job smoke-launches the packaged app and fails on a startup exception before uploading. Native helper download scripts use upstream public releases.
 
 ## Platform notes
 
