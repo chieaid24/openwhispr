@@ -15,6 +15,9 @@ const {
 } = require("./windowConfig");
 
 class WindowManager {
+  // Push-to-talk releases shorter than this cancel instead of transcribing.
+  static MIN_PUSH_HOLD_MS = 150;
+
   constructor() {
     this.mainWindow = null;
     this.controlPanelWindow = null;
@@ -355,28 +358,14 @@ class WindowManager {
       return;
     }
 
-    const MIN_HOLD_DURATION_MS = 150;
-    const downTime = Date.now();
-
-    this.showDictationPanel();
-
+    // Capture starts on key-down so the first syllable isn't clipped; a release
+    // below the hold threshold cancels the recording instead of never starting it.
     this.winPushState = {
       active: true,
       key,
-      downTime,
-      isRecording: false,
+      downTime: Date.now(),
     };
-
-    setTimeout(() => {
-      if (!this.winPushState || this.winPushState.downTime !== downTime) {
-        return;
-      }
-
-      if (!this.winPushState.isRecording) {
-        this.winPushState.isRecording = true;
-        this.sendStartDictation();
-      }
-    }, MIN_HOLD_DURATION_MS);
+    this.sendStartDictation();
   }
 
   // With several dictation hotkeys bound, only the key that started the push
@@ -389,13 +378,14 @@ class WindowManager {
       return;
     }
 
-    const wasRecording = this.winPushState.isRecording;
+    const heldMs = Date.now() - this.winPushState.downTime;
     this.winPushState = null;
 
-    if (wasRecording) {
-      this.sendStopDictation();
-    } else {
+    if (heldMs < WindowManager.MIN_PUSH_HOLD_MS) {
+      this.sendCancelDictation();
       this.hideDictationPanel();
+    } else {
+      this.sendStopDictation();
     }
   }
 
@@ -437,6 +427,15 @@ class WindowManager {
     }
     if (this.mainWindow && !this.mainWindow.isDestroyed()) {
       this.mainWindow.webContents.send("stop-dictation");
+    }
+  }
+
+  sendCancelDictation() {
+    if (this.hotkeyManager.isInListeningMode()) {
+      return;
+    }
+    if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+      this.mainWindow.webContents.send("cancel-dictation");
     }
   }
 
