@@ -75,6 +75,19 @@ class AudioManager {
     this.lastAudioBlob = null;
     this.lastAudioMetadata = null;
     this._localSpeechGateState = null;
+    this._cancelRequested = false;
+  }
+
+  // The 16kHz context and its worklet module survive across dictations so each
+  // press only pays for getUserMedia, not context + module setup.
+  async _ensureAudioContext() {
+    if (this._audioContext && this._audioContext.state !== "closed") {
+      return this._audioContext;
+    }
+    const context = new AudioContext({ sampleRate: CAPTURE_SAMPLE_RATE });
+    await context.audioWorklet.addModule(this.getWorkletBlobUrl());
+    this._audioContext = context;
+    return context;
   }
 
   getWorkletBlobUrl() {
@@ -223,6 +236,8 @@ registerProcessor("pcm-capture-processor", PCMCaptureProcessor);
       if (this.isRecording || this.isProcessing) {
         return false;
       }
+      // Keep a cancel that arrived mid-attempt sticky across the stale-device retry.
+      if (!forceDefaultMic) this._cancelRequested = false;
 
       const constraints = await this.getAudioConstraints(forceDefaultMic);
       const micStream = await reacquireIfDead(
@@ -255,12 +270,13 @@ registerProcessor("pcm-capture-processor", PCMCaptureProcessor);
       // capture worklet, so the captured samples are already in whisper.cpp's
       // required format and no ffmpeg conversion runs per dictation.
       this._micStream = micStream;
-      this._audioContext = new AudioContext({ sampleRate: CAPTURE_SAMPLE_RATE });
+      await this._ensureAudioContext();
       if (this._audioContext.state === "suspended") {
         // Not awaited — resume() can hang when the output device is wedged.
         this._audioContext.resume().catch(() => {});
       }
       const sourceNode = this._audioContext.createMediaStreamSource(micStream);
+      this._sourceNode = sourceNode;
 
       try {
         this._silenceAnalyser = this._audioContext.createAnalyser();
@@ -288,7 +304,6 @@ registerProcessor("pcm-capture-processor", PCMCaptureProcessor);
         this._localSpeechGateState = null;
       }
 
-      await this._audioContext.audioWorklet.addModule(this.getWorkletBlobUrl());
       this._pcmNode = new AudioWorkletNode(this._audioContext, "pcm-capture-processor", {
         numberOfInputs: 1,
         numberOfOutputs: 0,
@@ -306,6 +321,13 @@ registerProcessor("pcm-capture-processor", PCMCaptureProcessor);
         this._pcmChunks.push(new Int16Array(event.data));
       };
       sourceNode.connect(this._pcmNode);
+
+      // Push-to-talk released while getUserMedia was still in flight.
+      if (this._cancelRequested) {
+        this._cancelRequested = false;
+        this._teardownCapture();
+        return false;
+      }
 
       this.recordingStartTime = Date.now();
       this.isRecording = true;
@@ -374,8 +396,12 @@ registerProcessor("pcm-capture-processor", PCMCaptureProcessor);
       this._pcmNode = null;
     }
     this._flushResolve = null;
-    this._audioContext?.close().catch(() => {});
-    this._audioContext = null;
+    if (this._sourceNode) {
+      try {
+        this._sourceNode.disconnect();
+      } catch {}
+      this._sourceNode = null;
+    }
     this._micStream?.getTracks().forEach((track) => track.stop());
     this._micStream = null;
   }
@@ -441,6 +467,16 @@ registerProcessor("pcm-capture-processor", PCMCaptureProcessor);
     }
 
     await this.processAudio(audioBlob, { durationSeconds });
+  }
+
+  // Cancel that also covers the window while startRecording is still awaiting
+  // getUserMedia (push-to-talk released before capture finished starting).
+  requestCancel() {
+    if (this.isRecording) {
+      return this.cancelRecording();
+    }
+    this._cancelRequested = true;
+    return true;
   }
 
   cancelRecording() {
@@ -772,6 +808,8 @@ registerProcessor("pcm-capture-processor", PCMCaptureProcessor);
     this.isRecording = false;
     this._pcmChunks = [];
     this._teardownCapture();
+    this._audioContext?.close().catch(() => {});
+    this._audioContext = null;
     navigator.mediaDevices?.removeEventListener?.("devicechange", this._onDeviceChange);
   }
 }

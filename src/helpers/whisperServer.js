@@ -22,6 +22,17 @@ const DEFAULT_WHISPER_THREADS = 4;
 const MAX_AUTO_WHISPER_THREADS = 12;
 const MAX_MANUAL_WHISPER_THREADS = 64;
 const AUTO_THREAD_RATIO = 0.75;
+// whisper-server defaults to greedy decoding; beam search lowers WER.
+const DEFAULT_BEAM_SIZE = 5;
+const MAX_BEAM_SIZE = 8;
+// whisper encodes a fixed 30s window (1500 frames). For shorter CPU clips the
+// encoder context is trimmed to clip length + margin; CUDA keeps full context.
+const AUDIO_CTX_FRAMES_PER_SECOND = 50;
+const AUDIO_CTX_MARGIN_FRAMES = 128;
+const MIN_AUDIO_CTX = 512;
+const FULL_AUDIO_CTX = 1500;
+const WAV_HEADER_BYTES = 44;
+const WAV_BYTES_PER_SECOND = 32000;
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -121,6 +132,23 @@ function isWav16kMono16bit(buf) {
     buf.readUInt32LE(24) === 16000 &&
     buf.readUInt16LE(34) === 16
   );
+}
+
+// WHISPER_BEAM_SIZE=1 restores greedy decoding; invalid values keep the default.
+function resolveWhisperBeamSize(env = process.env) {
+  const raw = env.WHISPER_BEAM_SIZE;
+  if (raw === undefined || String(raw).trim() === "") return DEFAULT_BEAM_SIZE;
+  const parsed = parsePositiveInteger(raw);
+  if (!parsed) return DEFAULT_BEAM_SIZE;
+  return clamp(parsed, 1, MAX_BEAM_SIZE);
+}
+
+// null means keep the server's full 30s context.
+function computeAudioCtx(wavBuffer) {
+  const seconds = (wavBuffer.length - WAV_HEADER_BYTES) / WAV_BYTES_PER_SECOND;
+  const frames = Math.ceil(seconds * AUDIO_CTX_FRAMES_PER_SECOND) + AUDIO_CTX_MARGIN_FRAMES;
+  if (frames >= FULL_AUDIO_CTX) return null;
+  return Math.max(frames, MIN_AUDIO_CTX);
 }
 
 function isVadActive(options = {}) {
@@ -657,6 +685,23 @@ class WhisperServerManager extends EventEmitter {
       debugLogger.info("Using custom dictionary prompt", { prompt: initialPrompt });
     }
 
+    const beamSize = resolveWhisperBeamSize();
+    parts.push(
+      `--${boundary}\r\n` +
+        `Content-Disposition: form-data; name="beam_size"\r\n\r\n` +
+        `${beamSize}\r\n`
+    );
+
+    // Encoder time scales with audio_ctx; only worth trimming without CUDA.
+    const audioCtx = this.useCuda ? null : computeAudioCtx(finalBuffer);
+    if (audioCtx) {
+      parts.push(
+        `--${boundary}\r\n` +
+          `Content-Disposition: form-data; name="audio_ctx"\r\n\r\n` +
+          `${audioCtx}\r\n`
+      );
+    }
+
     parts.push(
       `--${boundary}\r\n` +
         `Content-Disposition: form-data; name="response_format"\r\n\r\n` +
@@ -788,6 +833,7 @@ class WhisperServerManager extends EventEmitter {
     return {
       available: this.isAvailable(),
       running: this.ready && this.process !== null,
+      cuda: this.useCuda,
       port: this.port,
       hostname: this.hostname,
       modelPath: this.modelPath,
@@ -801,3 +847,5 @@ module.exports.buildWhisperServerArgs = buildWhisperServerArgs;
 module.exports.isWav16kMono16bit = isWav16kMono16bit;
 module.exports.getVadSignature = getVadSignature;
 module.exports.resolveWhisperThreads = resolveWhisperThreads;
+module.exports.resolveWhisperBeamSize = resolveWhisperBeamSize;
+module.exports.computeAudioCtx = computeAudioCtx;

@@ -15,7 +15,9 @@ const {
 } = require("./downloadUtils");
 const { getSafeTempDir } = require("./safeTempDir");
 
-const GITHUB_RELEASE_URL = "https://api.github.com/repos/OpenWhispr/whisper.cpp/releases/latest";
+// Same pin as the bundled CPU binary (scripts/download-whisper-cpp.js).
+const WHISPER_CPP_TAG = require("../constants/whisperCppVersion.json").tag;
+const GITHUB_RELEASE_URL = `https://api.github.com/repos/OpenWhispr/whisper.cpp/releases/tags/${WHISPER_CPP_TAG}`;
 
 const PLATFORM_BINARY_NAMES = {
   linux: "whisper-server-linux-x64-cuda",

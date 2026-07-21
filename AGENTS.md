@@ -27,6 +27,10 @@ Preserve the low-latency path:
 
 Do not add a per-dictation process spawn or temporary-file round trip.
 
+Decode tuning lives in `whisperServer.js`: requests send `beam_size` (default 5, `WHISPER_BEAM_SIZE` overrides; 1 = greedy) and, on CPU-only servers, a clip-length `audio_ctx` trim. The renderer keeps one 16 kHz AudioContext and its worklet module alive across dictations; only `getUserMedia` runs per press. Windows push-to-talk starts capture on key-down and cancels (channel `cancel-dictation`) on releases shorter than 150 ms.
+
+whisper.cpp binaries (bundled CPU and runtime CUDA download) are pinned to the tag in `src/constants/whisperCppVersion.json`; bump it deliberately.
+
 ## Main modules
 
 - `main.js`: Electron startup and native event wiring

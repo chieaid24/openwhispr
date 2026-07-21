@@ -145,6 +145,12 @@ export const useAudioRecording = (toast, options = {}) => {
       await performStopRecording();
     };
 
+    // Push-to-talk tap below the hold threshold: discard, never transcribe.
+    const handleCancel = () => {
+      window.electronAPI?.unregisterCancelHotkey?.();
+      audioManagerRef.current?.requestCancel();
+    };
+
     const disposeToggle = window.electronAPI.onToggleDictation(() => {
       handleToggle();
       onToggle?.();
@@ -158,6 +164,10 @@ export const useAudioRecording = (toast, options = {}) => {
     const disposeStop = window.electronAPI.onStopDictation?.(() => {
       handleStop();
       onToggle?.();
+    });
+
+    const disposeCancel = window.electronAPI.onCancelDictation?.(() => {
+      handleCancel();
     });
 
     const handleNoAudioDetected = () => {
@@ -175,6 +185,7 @@ export const useAudioRecording = (toast, options = {}) => {
       disposeToggle?.();
       disposeStart?.();
       disposeStop?.();
+      disposeCancel?.();
       disposeNoAudio?.();
       if (audioManagerRef.current) {
         audioManagerRef.current.cleanup();
