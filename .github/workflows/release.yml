@@ -111,6 +111,26 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
 
+      # Startup crashes are invisible to npm test (it never boots the Electron
+      # main process), so launch the packaged app and fail on early exit or an
+      # uncaught main-process exception.
+      - name: Smoke test packaged app
+        shell: pwsh
+        run: |
+          $exe = "dist\win-unpacked\OpenWhispr.exe"
+          if (-not (Test-Path $exe)) { Write-Error "Missing $exe"; exit 1 }
+          $out = "$env:TEMP\smoke-out.txt"
+          $err = "$env:TEMP\smoke-err.txt"
+          $p = Start-Process $exe -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          Start-Sleep -Seconds 25
+          $exited = $p.HasExited
+          $errText = (Get-Content $err -Raw -ErrorAction SilentlyContinue) ?? ""
+          Get-Process OpenWhispr -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host "--- app stderr ---"
+          Write-Host $errText
+          if ($exited) { Write-Error "App exited during startup (code $($p.ExitCode))"; exit 1 }
+          if ($errText -match "Uncaught Exception") { Write-Error "Uncaught main-process exception at startup"; exit 1 }
+
       - name: Upload Windows assets to draft release
         shell: bash
         env:
