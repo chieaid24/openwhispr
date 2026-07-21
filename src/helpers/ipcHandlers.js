@@ -672,7 +672,7 @@ class IPCHandlers {
             await this.whisperManager.stopServer();
             if (modelName) {
               await this.whisperManager.startServer(modelName, {
-                useCuda: !!process.env.WHISPER_CUDA_ENABLED,
+                useCuda: this.whisperManager.shouldUseCuda(),
               });
             }
           }

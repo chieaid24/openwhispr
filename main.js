@@ -187,6 +187,7 @@ function initializeCoreManagers() {
   if (process.platform !== "darwin") {
     whisperCudaManager = new WhisperCudaManager();
   }
+  whisperManager.setCudaAvailabilityCheck(() => !!whisperCudaManager?.isDownloaded());
   windowsKeyManager = new WindowsKeyManager();
   textEditMonitor = new TextEditMonitor();
   windowManager.textEditMonitor = textEditMonitor;
@@ -317,7 +318,7 @@ async function startApp() {
   // Non-blocking server pre-warming
   const whisperSettings = {
     whisperModel: process.env.LOCAL_WHISPER_MODEL,
-    useCuda: process.env.WHISPER_CUDA_ENABLED === "true" && whisperCudaManager?.isDownloaded(),
+    useCuda: whisperManager.shouldUseCuda(),
   };
   whisperManager.initializeAtStartup(whisperSettings).catch((err) => {
     debugLogger.debug("Whisper startup init error (non-fatal)", { error: err.message });
