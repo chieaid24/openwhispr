@@ -37,6 +37,13 @@ function shouldRewarmOnWake({ isRemote, useCuda, modelName, transcribing, rewarm
   return !isRemote && !!useCuda && !!modelName && !transcribing && !rewarmInFlight;
 }
 
+// Derived fresh at every server start: serverManager.useCuda is set once per
+// launch, so recycling it ignores a CUDA binary downloaded or enabled mid-session
+// (the server then silently stays on CPU until app relaunch).
+function resolveUseCuda({ env = process.env, cudaDownloaded = false } = {}) {
+  return env.WHISPER_CUDA_ENABLED === "true" && !!cudaDownloaded;
+}
+
 class WhisperManager {
   constructor() {
     this.cachedFFmpegPath = null;
@@ -49,6 +56,15 @@ class WhisperManager {
     this.cachedVadModelPath = undefined;
     this._transcribing = false;
     this._rewarmInFlight = false;
+    this._isCudaDownloaded = null;
+  }
+
+  setCudaAvailabilityCheck(isCudaDownloaded) {
+    this._isCudaDownloaded = isCudaDownloaded;
+  }
+
+  shouldUseCuda() {
+    return resolveUseCuda({ cudaDownloaded: this._isCudaDownloaded?.() });
   }
 
   getModelsDir() {
@@ -340,7 +356,7 @@ class WhisperManager {
     }
 
     await this.serverManager.start(modelPath, {
-      useCuda: this.serverManager.useCuda,
+      useCuda: this.shouldUseCuda(),
       vadEnabled,
       vadModelPath,
       vadConfig: options.vadConfig || null,
@@ -770,3 +786,4 @@ class WhisperManager {
 
 module.exports = WhisperManager;
 module.exports.shouldRewarmOnWake = shouldRewarmOnWake;
+module.exports.resolveUseCuda = resolveUseCuda;
