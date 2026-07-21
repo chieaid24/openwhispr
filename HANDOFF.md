@@ -2,33 +2,30 @@
 
 Date: 2026-07-21. Repo now PUBLIC (`chieaid24/openwhispr`).
 
-## Open problem (unresolved - start here)
+## Windows no-window bug (RESOLVED 2026-07-21)
 
-v1.8.1 installs and **runs on Windows but shows no visible UI**. Three `OpenWhispr.exe`
-processes are alive; all report `MainWindowHandle = 0`; no tray icon appears. So it is a
-window-visibility failure at startup, not a crash.
+v1.8.1 ran on Windows with no visible UI: three `OpenWhispr.exe` processes alive,
+`MainWindowHandle = 0`, no tray icon.
 
-State of the tester's machine (Windows host, WSL2 dev):
-- Installed build confirmed `ProductVersion 1.8.1`.
-- Leftover data wiped: `%APPDATA%\open-whispr` removed. Model cache at
-  `%USERPROFILE%\.cache\openwhispr` kept.
-- `Start-Process ... -Wait` now blocks (app stays alive) - earlier proof the crash is gone.
+Root cause: `src/helpers/whisper.js` requires `../models/modelRegistryData.json`, but
+`electron-builder.json` "files" never included `src/models/`, so the packaged asar lacked
+the file. The top-level require in `main.js` threw MODULE_NOT_FOUND during module
+evaluation; the `uncaughtException` handler (registered earlier in `main.js`) swallowed it,
+leaving a zombie main process that never reached `app.whenReady()` - no windows, no tray.
+Dev and `npm test` never see this because the file exists on disk.
 
-Working hypothesis: the control-panel window's renderer never fires `ready-to-show`, so the
-window is never shown. `startMinimized` defaults to false (see `src/helpers/environment.js`
-`getStartMinimized`), so a window is expected. The dictation overlay (`mainWindow`) has a 10s
-safety force-show (`src/helpers/windowManager.js` ~line 722) but also is not visible.
+Diagnosis path that worked: launch the exe with
+`Start-Process <exe> -RedirectStandardError <f> -RedirectStandardOutput <f>` and read the
+stack trace from stderr. (No debug log existed because file logging only activates at
+`--log-level=debug`.)
 
-Last instruction given to the tester (awaiting result): relaunch the exe so the
-`second-instance` handler (`main.js:663`) force-creates/shows the control panel; if still
-nothing, read the newest startup log:
-`%APPDATA%\open-whispr\logs\debug-*.log` (tail ~100 lines) and paste it.
-
-Next diagnostic moves if the log is inconclusive:
-- Check whether `createControlPanelWindow()` / its `ready-to-show` ever ran, and whether the
-  bundled renderer (`src/dist`) loaded (look for load errors / `did-fail-load`).
-- Confirm the tray actually created (`trayManager.createTray()` in `main.js` ~line 334).
-- Consider a leftover/blocking window position off-screen (data was wiped, so unlikely).
+Fix (this branch):
+- `electron-builder.json`: include `src/models/modelRegistryData.json`.
+- `test/helpers/packagedRequires.test.js`: walks the static require graph from `main.js` /
+  `preload.js`, fails on dead requires (v1.8.0 class) and on files outside the
+  electron-builder "files" globs (v1.8.1 class).
+- `release.yml`: Windows job now smoke-launches `dist/win-unpacked/OpenWhispr.exe` and fails
+  on early exit or "Uncaught Exception" in stderr before uploading assets.
 
 ## What shipped this session (do not redo)
 
