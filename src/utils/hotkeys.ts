@@ -148,3 +148,8 @@ export function getDefaultHotkey(): string {
   const platform = getPlatform();
   return platform === "darwin" ? "RightCommand" : "RightAlt";
 }
+
+/** Default hotkey for pasting the transcript clipboard. */
+export function getDefaultTranscriptClipboardHotkey(): string {
+  return getPlatform() === "darwin" ? "Control+Command+V" : "Control+Alt+V";
+}

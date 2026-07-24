@@ -56,6 +56,8 @@ handle:set-hotkey-listening-mode
 handle:get-hotkey-mode-info
 handle:register-cancel-hotkey
 handle:unregister-cancel-hotkey
+handle:set-transcript-clipboard
+handle:update-transcript-clipboard-hotkey
 handle:start-window-drag
 handle:stop-window-drag
 handle:get-auto-start-enabled

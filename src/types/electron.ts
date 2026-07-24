@@ -240,6 +240,10 @@ declare global {
       onCancelHotkeyPressed?: (callback: () => void) => () => void;
       registerCancelHotkey?: (key: string) => Promise<{ success: boolean }>;
       unregisterCancelHotkey?: () => Promise<{ success: boolean }>;
+      setTranscriptClipboard?: (text: string) => Promise<{ success: boolean }>;
+      updateTranscriptClipboardHotkey?: (
+        hotkeys: string
+      ) => Promise<{ success: boolean; message?: string; hotkeys?: string[] }>;
 
       getUiLanguage: () => Promise<string>;
       setUiLanguage: (language: string) => Promise<{ success: boolean; language: string }>;

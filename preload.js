@@ -117,6 +117,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
   onCancelHotkeyPressed: registerListener("cancel-hotkey-pressed", (callback) => () => callback()),
   registerCancelHotkey: (key) => ipcRenderer.invoke("register-cancel-hotkey", key),
   unregisterCancelHotkey: () => ipcRenderer.invoke("unregister-cancel-hotkey"),
+  setTranscriptClipboard: (text) => ipcRenderer.invoke("set-transcript-clipboard", text),
+  updateTranscriptClipboardHotkey: (hotkeys) =>
+    ipcRenderer.invoke("update-transcript-clipboard-hotkey", hotkeys),
 
   getUiLanguage: () => ipcRenderer.invoke("get-ui-language"),
   setUiLanguage: (language) => ipcRenderer.invoke("set-ui-language", language),

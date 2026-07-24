@@ -30,7 +30,7 @@ import { useHotkeyRegistration } from "../hooks/useHotkeyRegistration";
 import { useHotkeyModeInfo } from "../hooks/useHotkeyModeInfo";
 import { validateHotkeyForSlot } from "../utils/hotkeyValidation";
 import { getCachedPlatform } from "../utils/platform";
-import { formatHotkeyLabel } from "../utils/hotkeys";
+import { formatHotkeyLabel, getDefaultTranscriptClipboardHotkey } from "../utils/hotkeys";
 import { ActivationModeSelector } from "./ui/ActivationModeSelector";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Toggle } from "./ui/toggle";
@@ -239,6 +239,8 @@ export default function SettingsPage({ activeSection = "general" }: SettingsPage
     whisperModel,
     preferredLanguage,
     dictationKey,
+    transcriptClipboardKey,
+    setTranscriptClipboardKey,
     activationMode,
     setActivationMode,
     preferBuiltInMic,
@@ -349,6 +351,30 @@ export default function SettingsPage({ activeSection = "general" }: SettingsPage
     (hotkey: string) => validateHotkeyForSlot(hotkey),
     []
   );
+
+  const {
+    registerHotkey: registerTranscriptClipboardHotkey,
+    isRegistering: isTranscriptClipboardRegistering,
+  } = useHotkeyRegistration({
+    registerFn: (hotkey) =>
+      window.electronAPI?.updateTranscriptClipboardHotkey?.(hotkey) ??
+      Promise.resolve({ success: true }),
+    onSuccess: (registeredHotkey) => {
+      setTranscriptClipboardKey(registeredHotkey);
+    },
+    showSuccessToast: false,
+    showErrorToast: true,
+    showAlert: showAlertDialog,
+  });
+
+  const clearTranscriptClipboardHotkey = useCallback(async () => {
+    const result = await window.electronAPI?.updateTranscriptClipboardHotkey?.("");
+    if (result && !result.success) return false;
+    setTranscriptClipboardKey("");
+    return true;
+  }, [setTranscriptClipboardKey]);
+
+  const defaultTranscriptClipboardKey = getDefaultTranscriptClipboardHotkey();
 
   const { isUsingNativeShortcut, supportsPushToTalk } = useHotkeyModeInfo("settings");
   const [effectiveDefaultHotkey, setEffectiveDefaultHotkey] = useState<string | null>(null);
@@ -883,6 +909,40 @@ export default function SettingsPage({ activeSection = "general" }: SettingsPage
                     </div>
                   </SettingsPanelRow>
                 )}
+              </SettingsPanel>
+            </div>
+
+            {/* Transcript Clipboard */}
+            <div className="border-t border-border/40 pt-6">
+              <SectionHeader
+                title={t("settingsPage.general.transcriptClipboard.title")}
+                description={t("settingsPage.general.transcriptClipboard.description")}
+              />
+              <SettingsPanel>
+                <SettingsPanelRow>
+                  <HotkeyListInput
+                    value={transcriptClipboardKey}
+                    onChange={(list) => registerTranscriptClipboardHotkey(list)}
+                    onClear={clearTranscriptClipboardHotkey}
+                    validate={validateDictationHotkey}
+                    disabled={isTranscriptClipboardRegistering}
+                    footerEnd={
+                      transcriptClipboardKey !== defaultTranscriptClipboardKey ? (
+                        <button
+                          onClick={() =>
+                            registerTranscriptClipboardHotkey(defaultTranscriptClipboardKey)
+                          }
+                          disabled={isTranscriptClipboardRegistering}
+                          className="text-xs text-muted-foreground/70 hover:text-foreground transition-colors disabled:opacity-50"
+                        >
+                          {t("settingsPage.general.hotkey.resetToDefault", {
+                            hotkey: formatHotkeyLabel(defaultTranscriptClipboardKey),
+                          })}
+                        </button>
+                      ) : null
+                    }
+                  />
+                </SettingsPanelRow>
               </SettingsPanel>
             </div>
           </div>

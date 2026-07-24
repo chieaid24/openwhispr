@@ -6,7 +6,7 @@ This private fork is a local-only dictation app for macOS and Windows. WSL is su
 
 Keep the product limited to:
 
-- global-hotkey dictation and automatic paste
+- global-hotkey dictation, automatic paste, and a transcript clipboard (the latest transcription held in main-process memory, pasted by its own hotkey slot without touching the system clipboard until paste time)
 - local whisper.cpp transcription, including optional NVIDIA CUDA acceleration
 - local SQLite history, retained audio, retry, dictionary entries, snippets, and learned corrections
 - the dictation overlay, control panel, settings, tray, and native macOS/Windows helpers

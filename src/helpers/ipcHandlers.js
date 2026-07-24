@@ -6,6 +6,7 @@ const { i18nMain, changeLanguage } = require("./i18nMain");
 const AudioStorageManager = require("./audioStorage");
 
 const { applySmartSpacing } = require("./smartSpacing");
+const { parseHotkeyList } = require("./hotkeyList");
 const { DEFAULT_WHISPER_VAD_CONFIG, sanitizeWhisperVadConfig } = require("./whisperVadConfig");
 
 // Debounce delay: wait for user to stop typing before processing corrections
@@ -34,6 +35,7 @@ class IPCHandlers {
     this.getTrayManager = managers.getTrayManager;
     this.whisperCudaManager = managers.whisperCudaManager;
     this._hotkeyCaptureMode = false;
+    this.transcriptClipboard = "";
     this._autoLearnEnabled = true; // Default on, synced from renderer
     this._autoLearnDebounceTimer = null;
     this._autoLearnLatestData = null;
@@ -48,6 +50,18 @@ class IPCHandlers {
     this._setupAudioCleanup();
     this._logDetectedGpus();
     this.setupHandlers();
+  }
+
+  // Paste the held transcript without smart spacing or correction learning;
+  // the user targets an arbitrary app, not the live dictation flow.
+  async _pasteTranscriptClipboard() {
+    const text = this.transcriptClipboard;
+    if (!text) return;
+    try {
+      await this.clipboardManager.pasteText(text, { allowClipboardFallback: true });
+    } catch (error) {
+      debugLogger.warn("Transcript clipboard paste failed", { error: error.message }, "clipboard");
+    }
   }
 
   _getWhisperVadSettings() {
@@ -940,6 +954,29 @@ class IPCHandlers {
     ipcMain.handle("unregister-cancel-hotkey", async () => {
       this.windowManager.hotkeyManager.unregisterSlot("cancel");
       return { success: true };
+    });
+
+    ipcMain.handle("set-transcript-clipboard", async (_event, text) => {
+      this.transcriptClipboard = typeof text === "string" ? text : "";
+      return { success: true };
+    });
+
+    ipcMain.handle("update-transcript-clipboard-hotkey", async (_event, hotkeys) => {
+      const hotkeyManager = this.windowManager.hotkeyManager;
+      if (parseHotkeyList(hotkeys).length === 0) {
+        hotkeyManager.unregisterSlot("transcriptClipboard");
+        return { success: true };
+      }
+      const result = await hotkeyManager.registerSlot(
+        "transcriptClipboard",
+        hotkeys,
+        () => this._pasteTranscriptClipboard(),
+        { atomic: true }
+      );
+      if (!result.success) {
+        return { success: false, message: result.error };
+      }
+      return { success: true, hotkeys: result.hotkeys };
     });
 
     ipcMain.handle("start-window-drag", async (event) => {

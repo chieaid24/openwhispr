@@ -97,6 +97,8 @@ export const useAudioRecording = (toast, options = {}) => {
 
           setTranscript(result.text);
 
+          void window.electronAPI?.setTranscriptClipboard?.(result.text)?.catch(() => {});
+
           const { autoPasteEnabled, keepTranscriptionInClipboard } = getSettings();
 
           if (autoPasteEnabled) {
@@ -150,6 +152,14 @@ export const useAudioRecording = (toast, options = {}) => {
       window.electronAPI?.unregisterCancelHotkey?.();
       audioManagerRef.current?.requestCancel();
     };
+
+    // Arm the transcript-clipboard paste hotkey from saved settings.
+    const { transcriptClipboardKey } = getSettings();
+    if (transcriptClipboardKey) {
+      void window.electronAPI
+        ?.updateTranscriptClipboardHotkey?.(transcriptClipboardKey)
+        ?.catch(() => {});
+    }
 
     const disposeToggle = window.electronAPI.onToggleDictation(() => {
       handleToggle();

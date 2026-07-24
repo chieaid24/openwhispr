@@ -4,6 +4,7 @@ import logger from "../utils/logger";
 import whisperVadConstants from "../constants/whisperVad.json";
 import type { TranscriptionSettings } from "../hooks/useSettings";
 import type { Snippet } from "../utils/snippets";
+import { getDefaultTranscriptClipboardHotkey } from "../utils/hotkeys";
 
 const isBrowser = typeof window !== "undefined";
 
@@ -85,6 +86,7 @@ migratePreferredLanguage();
 export interface SettingsState extends TranscriptionSettings {
   activeDictationKey: string | null;
   dictationKey: string;
+  transcriptClipboardKey: string;
   activationMode: "tap" | "push";
 
   preferBuiltInMic: boolean;
@@ -117,6 +119,7 @@ export interface SettingsState extends TranscriptionSettings {
   setUiLanguage: (language: string) => void;
 
   setDictationKey: (key: string) => void;
+  setTranscriptClipboardKey: (key: string) => void;
   setActivationMode: (mode: "tap" | "push") => void;
 
   setPreferBuiltInMic: (value: boolean) => void;
@@ -196,6 +199,11 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   })(),
 
   dictationKey: readString("dictationKey", ""),
+  // Empty string means the user cleared the hotkey; default applies only when unset.
+  transcriptClipboardKey: readString(
+    "transcriptClipboardKey",
+    getDefaultTranscriptClipboardHotkey()
+  ),
   activeDictationKey: null,
   activationMode: (readString("activationMode", "tap") === "push" ? "push" : "tap") as
     "tap" | "push",
@@ -310,6 +318,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       window.electronAPI?.saveDictationKey?.(key);
     }
   },
+
+  setTranscriptClipboardKey: createStringSetter("transcriptClipboardKey"),
 
   setActivationMode: (mode: "tap" | "push") => {
     if (isBrowser) localStorage.setItem("activationMode", mode);

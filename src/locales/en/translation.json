@@ -548,6 +548,10 @@
         "startMinimizedDescription": "Launch without showing the control panel window",
         "title": "Startup"
       },
+      "transcriptClipboard": {
+        "description": "Every transcription is also kept in a separate clipboard that leaves your system clipboard untouched. Press this hotkey to paste the latest transcription wherever your cursor is.",
+        "title": "Transcription Clipboard"
+      },
       "version": {
         "currentVersion": "Current version",
         "title": "Version",
